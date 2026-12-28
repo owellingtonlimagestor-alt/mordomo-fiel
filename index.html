@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css?v=26">
+<link rel="stylesheet" href="css/app.css?v=27">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -141,6 +141,7 @@
       <button type="button" data-sub="comp">Comparar</button>
       <button type="button" data-sub="graf">Gráficos</button>
       <button type="button" data-sub="det">Detalhes</button>
+      <button type="button" data-goto="pg-compras">Mercado</button>
     </nav>
 
     <section class="fz-sec" data-sub-de="pg-gastos" data-sub="cat">
@@ -326,6 +327,9 @@
     </section>
     <section class="fz-sec">
       <h2>Item a item</h2>
+      <p class="fz-hint">Toque num item para mudar o grupo (ex.: de Outros para Higiene). O app aprende e usa o mesmo grupo nas próximas compras.</p>
+      <input class="fz-in fz-busca" type="search" data-busca="t_precos" placeholder="Buscar produto (ex.: sabonete)" aria-label="Buscar produto">
+      <div class="fz-massa" data-massa="t_precos" hidden></div>
       <div class="fz-tw"><table>
         <thead><tr><th>Produto</th><th>Data</th><th>Onde</th><th>Marca</th><th>Grupo</th><th class="fz-num">Total</th><th class="fz-num">Por kg/L/un</th></tr></thead>
         <tbody data-draw="t_precos"></tbody>
@@ -403,20 +407,20 @@
 <div class="fz-tour" id="fz-tour" hidden></div>
 <div class="fz-modal" id="fz-modal" hidden><div class="fz-modal-c" id="fz-modal-c" role="dialog" aria-modal="true"></div></div>
 <div class="fz-toast" id="fz-toast" hidden></div>
-<script src="config.js?v=26"></script>
-<script src="js/icones.js?v=26"></script>
-<script src="js/google.js?v=26"></script>
-<script src="js/motor.js?v=26"></script>
-<script src="js/data.js?v=26"></script>
-<script src="js/ui.js?v=26"></script>
-<script src="js/app.js?v=26"></script>
-<script src="js/leitores.js?v=26"></script>
-<script src="js/importar.js?v=26"></script>
-<script src="js/meditacoes.js?v=26"></script>
-<script src="js/mobile.js?v=26"></script>
-<script src="js/dicas.js?v=26"></script>
-<script src="js/compra.js?v=26"></script>
-<script src="js/recursos.js?v=26"></script>
-<script src="js/instalar.js?v=26"></script>
+<script src="config.js?v=27"></script>
+<script src="js/icones.js?v=27"></script>
+<script src="js/google.js?v=27"></script>
+<script src="js/motor.js?v=27"></script>
+<script src="js/data.js?v=27"></script>
+<script src="js/ui.js?v=27"></script>
+<script src="js/app.js?v=27"></script>
+<script src="js/leitores.js?v=27"></script>
+<script src="js/importar.js?v=27"></script>
+<script src="js/meditacoes.js?v=27"></script>
+<script src="js/mobile.js?v=27"></script>
+<script src="js/dicas.js?v=27"></script>
+<script src="js/compra.js?v=27"></script>
+<script src="js/recursos.js?v=27"></script>
+<script src="js/instalar.js?v=27"></script>
 </body>
 </html>

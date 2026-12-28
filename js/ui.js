@@ -432,6 +432,8 @@
     ['hig', 'Higiene', ['Higiene pessoal']],
     ['limp', 'Limpeza', ['Produtos de limpeza']],
     ['esc', 'Material escolar', ['Material escolar']],
+    ['casa', 'Casa', ['Casa e utilidades']],
+    ['pet', 'Pet', ['Pet']],
     ['out', 'Outros', null],
   ];
   const conhecidas = GRUPOS.filter((g) => g[2]).flatMap((g) => g[2]);
@@ -828,5 +830,5 @@
   };
   document.addEventListener('click', (e) => { const b = e.target.closest('.fz-tab, [data-goto]'); if (!b) return; const sub = b.getAttribute('data-sub-ir'); const alvo = b.getAttribute('data-page') || b.getAttribute('data-goto'); if (sub) { const q = {}; q['sub_' + alvo] = sub; dash.setParams(q); } abrir(alvo); });
   if (params().aba && params().aba !== 'pg-familia') abrir(params().aba);
-  window.UIH = {tabela, brl, dt, dtc, sit, porVenc, porPrev, linha, vazio, mk, num, abrir};
+  window.UIH = {tabela, brl, dt, dtc, sit, porVenc, porPrev, linha, vazio, mk, num, abrir, precos: {noGrupo, grupoAtual, noMes, GRUPOS}};
 })();

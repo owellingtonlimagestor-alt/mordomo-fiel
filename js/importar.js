@@ -105,14 +105,20 @@
     if (/CARNE|FGO|FRANGO|PEITO|COXA|LINGUI|SALSICH|OVO|PEIXE|SARDINHA|BOVIN|SUIN|MOIDA/.test(d)) return 'Carnes e proteínas';
     if (/REFRI|SUCO|POLPA|AGUA|CAFE|CHA |COCA|GUARANA/.test(d)) return 'Bebidas';
     if (/BISC|BOLACH|CHOC|SALG|DOCE|BALA|GOMA|PIPOCA|TEKITO|WAFER/.test(d)) return 'Lanches e guloseimas';
-    if (/SABAO|DETERG|AMACI|DESINF|SANIT|ALVEJ|ESPONJ|LIMP/.test(d)) return 'Produtos de limpeza';
-    if (/SABONET|SHAMPOO|CREME DENT|ESCOVA|DESOD|PAPEL HIG|ABSORV|FRALDA/.test(d)) return 'Higiene pessoal';
+    if (/SABAO|DETERG|AMACI|DESINF|SANIT|ALVEJ|ESPONJ|LIMP|AGUA SANIT|Q BOA|VEJA|BOM AR|INSETIC|SACO LIXO|SACO P LIXO|PANO|VASSOUR|RODO/.test(d)) return 'Produtos de limpeza';
+    if (/SABONET|SHAMPOO|CONDIC|CREME DENT|CR DENT|ESCOVA|DESOD|PAPEL HIG|P HIG|ABSORV|FRALDA|COTONETE|HASTE|LAMINA|APARELHO BARB|ENXAG|FIO DENT|HIDRAT|PROTETOR/.test(d)) return 'Higiene pessoal';
     if (/COLA |TINTA|LAPIS|CADERNO|CANETA|BORRACHA/.test(d)) return 'Material escolar';
     if (/ARROZ|FEIJ|ACUC|SAL |OLEO|MAC |MACARR|FARIN|FLOC|AVEIA|CUSCUZ|TORRADA|PAO/.test(d)) return 'Alimentos básicos';
     return 'Outros';
   };
+  // O app aprende: se a família já mudou o grupo de um produto, usa o mesmo grupo nas próximas compras.
+  const grupoAprendido = (desc) => {
+    const k = String(desc || '').trim().toLowerCase();
+    const r = F.rows('alimentacao').slice().reverse().find((x) => String(x['Produto padronizado'] || '').trim().toLowerCase() === k && x.Categoria && x.Categoria !== 'Outros');
+    return r ? r.Categoria : grupoItem(desc);
+  };
   const itensParaCompras = (c) => (c.itens || []).map((i) => ({
-    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(i.desc), Marca: '', Categoria: grupoItem(i.desc),
+    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(i.desc), Marca: '', Categoria: grupoAprendido(i.desc),
     'Quantidade comprada': i.qtd, 'Unidade de medida': i.un, 'Preço total': i.vtotal, 'Preço por kg / L / un': i.qtd > 0 ? Math.round(i.vtotal / i.qtd * 100) / 100 : '',
   }));
 

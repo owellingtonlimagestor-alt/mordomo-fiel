@@ -251,6 +251,15 @@
     metas: {form: 'meta', nome: (r) => r.Meta, pre: (r) => ({meta: r.Meta, alvo: fmtV(r['Valor alvo']), acc: fmtV(r['Valor acumulado']), prazo: r['Prazo desejado'] ? String(r['Prazo desejado']).replace(/^(\d{4})-(\d{2})$/, '$2/$1') : '', onde: r['Onde está guardado']}),
       obj: (v) => ({Meta: texto(v.meta), 'Valor alvo': v.alvo, 'Valor acumulado': v.acc, 'Prazo desejado': v.prazo ? "'" + v.prazo.trim() : '', 'Onde está guardado': texto(v.onde)})},
   };
+  // Itens dos cupons (aba COMPRAS)
+  const GRUPOS_ITEM = ['Alimentos básicos', 'Hortifruti', 'Carnes e proteínas', 'Laticínios', 'Bebidas', 'Lanches e guloseimas', 'Higiene pessoal', 'Produtos de limpeza', 'Saúde', 'Material escolar', 'Casa e utilidades', 'Pet', 'Outros'];
+  FORMS.compraItem = {tit: 'Item da compra', ico: 'carrinho', campos: [
+    {k: 'prod', rot: 'Produto', tipo: 'texto', obrig: true},
+    {k: 'cat', rot: 'Grupo', tipo: 'sel', ops: (pv) => GRUPOS_ITEM.concat(pv && !GRUPOS_ITEM.includes(pv) ? [pv] : []), obrig: true},
+    {k: 'valor', rot: 'Preço total (R$)', tipo: 'valor', obrig: true},
+  ], salvar: () => {}};
+  EDITA.alimentacao = {form: 'compraItem', nome: (r) => r['Produto padronizado'], pre: (r) => ({prod: r['Produto padronizado'] || r['Descrição no cupom'], cat: r.Categoria || 'Outros', valor: fmtV(r['Preço total'])}),
+    obj: (v) => ({'Produto padronizado': texto(v.prod), Categoria: v.cat, 'Preço total': v.valor})};
   const editar = (id, r) => { const E = EDITA[id]; if (!E || !r) return; formulario(E.form, E.pre(r), {id, r, E}); };
 
   const MENU = ['gasto', 'receita', 'pagar', 'receber', 'saldo', 'cartao', 'compra', 'meta', 'divida', 'fixa', 'orcamento', 'pauta', 'pend'];
@@ -328,14 +337,14 @@
     });
     // Parcelas/repetições: oferece aplicar a mudança nas outras em aberto.
     let irmaos = [], todas = null;
-    if (ed && (ed.id === 'pagar' || ed.id === 'receber')) {
-      const chave = ed.id === 'pagar' ? 'Credor' : 'Origem';
-      const aberto = (r) => (ed.id === 'pagar' ? r['Status do pagamento'] !== 'Pago' : r['Situação'] !== 'Recebido');
+    if (ed && (ed.id === 'pagar' || ed.id === 'receber' || ed.id === 'alimentacao')) {
+      const chave = ed.id === 'pagar' ? 'Credor' : ed.id === 'receber' ? 'Origem' : 'Produto padronizado';
+      const aberto = (r) => (ed.id === 'pagar' ? r['Status do pagamento'] !== 'Pago' : ed.id === 'receber' ? r['Situação'] !== 'Recebido' : true);
       const nome = String(ed.r[chave] || '').trim().toLowerCase();
       irmaos = rows(ed.id).filter((r) => r._linha !== ed.r._linha && aberto(r) && String(r[chave] || '').trim().toLowerCase() === nome);
       if (irmaos.length) {
         const lab = mk('label', 'fz-f fz-f-chk'); todas = mk('input'); todas.type = 'checkbox'; todas.checked = true;
-        lab.append(todas, mk('span', null, 'Aplicar também às outras ' + irmaos.length + (irmaos.length === 1 ? ' em aberto' : ' em aberto') + ' de "' + ed.r[chave] + '" (nome, categoria e valor; as datas continuam as mesmas)'));
+        lab.append(todas, mk('span', null, ed.id === 'alimentacao' ? 'Mudar o grupo também nas outras ' + irmaos.length + ' compras de "' + ed.r[chave] + '"' : 'Aplicar também às outras ' + irmaos.length + ' em aberto de "' + ed.r[chave] + '" (nome, categoria e valor; as datas continuam as mesmas)'));
         form.appendChild(lab);
       }
     }
@@ -374,7 +383,7 @@
             else if (conta && novoV !== velhoV) await ajustarSaldo(conta, ed.id === 'despesas' ? velhoV - novoV : novoV - velhoV, dm);
           }
           if (todas && todas.checked) {
-            const campos = ed.id === 'pagar' ? ['Credor', 'Categoria', 'Valor'] : ['Origem', 'Titular', 'Valor previsto'];
+            const campos = ed.id === 'pagar' ? ['Credor', 'Categoria', 'Valor'] : ed.id === 'receber' ? ['Origem', 'Titular', 'Valor previsto'] : ['Categoria'];
             const parte = {}; campos.forEach((c) => { parte[c] = obj[c]; });
             await G.alterarVarios(ed.id, irmaos.map((r) => [r._linha, parte]));
           }
@@ -423,25 +432,26 @@
 
   // ---------- Tabelas com ações ----------
   // Busca em cima das listas + ações para todas as encontradas de uma vez.
-  const BUSCA = {t_pagar: '', t_receber: '', t_ult: ''};
-  const CAMPOS_BUSCA = {t_pagar: ['Credor', 'Descrição', 'Categoria'], t_receber: ['Origem', 'Titular', 'Observação'], t_ult: ['Descrição', 'Categoria', 'Subcategoria', 'Quem pagou']};
+  const BUSCA = {t_pagar: '', t_receber: '', t_ult: '', t_precos: ''};
+  const CAMPOS_BUSCA = {t_pagar: ['Credor', 'Descrição', 'Categoria'], t_receber: ['Origem', 'Titular', 'Observação'], t_ult: ['Descrição', 'Categoria', 'Subcategoria', 'Quem pagou'], t_precos: ['Produto padronizado', 'Descrição no cupom', 'Estabelecimento', 'Categoria']};
   const semAc = (x) => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const casa = (id, r) => { const q = semAc(BUSCA[id]).trim(); return !q || CAMPOS_BUSCA[id].some((c) => semAc(r[c]).includes(q)); };
   const DESENHOS = {};
   const comBusca = (id, tab, filtro, fn) => { DESENHOS[id] = (el) => { fn(el, (r) => filtro(r) && casa(id, r)); massa(id, tab, rows(tab).filter((r) => filtro(r) && casa(id, r))); }; dash.draw(id, DESENHOS[id]); };
   function massa(id, tab, lista) {
     const box = document.querySelector('[data-massa="' + id + '"]'); if (!box) return;
-    if (!BUSCA[id].trim() || lista.length < 2) { box.hidden = true; box.replaceChildren(); return; }
+    const soOutros = id === 't_precos' && !BUSCA[id].trim() && H.precos && H.precos.grupoAtual() === 'out';
+    if ((!BUSCA[id].trim() && !soOutros) || lista.length < (soOutros ? 1 : 2)) { box.hidden = true; box.replaceChildren(); return; }
     box.hidden = false;
-    const nome = BUSCA[id].trim();
+    const nome = BUSCA[id].trim() || 'Outros';
     const b1 = mk('button', 'fz-acao'); b1.type = 'button';
     const b2 = mk('button', 'fz-acao fz-acao-del'); b2.type = 'button'; b2.append(window.IC('lixeira'), document.createTextNode('Apagar todas'));
-    if (tab === 'despesas') { b1.append(window.IC('etiqueta'), document.createTextNode('Mudar categoria')); }
+    if (tab === 'despesas' || tab === 'alimentacao') { b1.append(window.IC('etiqueta'), document.createTextNode(tab === 'alimentacao' ? 'Mudar grupo' : 'Mudar categoria')); }
     else { b1.append(window.IC('lapis'), document.createTextNode('Mudar valor')); }
     b1.onclick = () => {
       const form = mk('form', 'fz-form'); form.noValidate = true;
       const lab = mk('label', 'fz-f'); let inp;
-      if (tab === 'despesas') { inp = mk('select', 'fz-in'); cats().forEach((c) => { const o = mk('option', null, c); o.value = c; inp.appendChild(o); }); lab.append(mk('span', 'fz-f-l', 'Nova categoria para os ' + lista.length + ' gastos'), inp); }
+      if (tab === 'despesas' || tab === 'alimentacao') { inp = mk('select', 'fz-in'); (tab === 'alimentacao' ? GRUPOS_ITEM : cats()).forEach((c) => { const o = mk('option', null, c); o.value = c; inp.appendChild(o); }); lab.append(mk('span', 'fz-f-l', (tab === 'alimentacao' ? 'Novo grupo para os ' + lista.length + ' itens' : 'Nova categoria para os ' + lista.length + ' gastos')), inp); }
       else { inp = mk('input', 'fz-in'); inp.inputMode = 'decimal'; inp.placeholder = '0,00'; lab.append(mk('span', 'fz-f-l', 'Novo valor para as ' + lista.length + ' contas de "' + nome + '" (R$)'), inp); }
       const err = mk('div', 'fz-f-err'); err.hidden = true;
       const bt = mk('button', 'fz-btn', 'Aplicar em ' + lista.length); bt.type = 'submit';
@@ -450,12 +460,13 @@
         e.preventDefault();
         let obj;
         if (tab === 'despesas') obj = {Categoria: inp.value, Tipo: TIPO[inp.value] || 'Discricionária'};
+        else if (tab === 'alimentacao') obj = {Categoria: inp.value};
         else { const v = valor(inp.value); if (Number.isNaN(v) || !inp.value.trim()) { err.textContent = 'Digite o valor.'; err.hidden = false; return; } obj = tab === 'pagar' ? {Valor: v} : {'Valor previsto': v}; }
         bt.disabled = true; bt.textContent = 'Salvando…';
         try { await G.alterarVarios(tab, lista.map((r) => [r._linha, obj])); fechar(); aviso(lista.length + ' lançamentos alterados'); await recarregar(); }
         catch (ex) { bt.disabled = false; bt.textContent = 'Aplicar em ' + lista.length; err.textContent = 'Não salvou: ' + ex.message; err.hidden = false; }
       });
-      abrirModal('Mudar ' + (tab === 'despesas' ? 'categoria' : 'valor'), [form], tab === 'despesas' ? 'etiqueta' : 'lapis');
+      abrirModal(tab === 'alimentacao' ? 'Mudar grupo' : 'Mudar ' + (tab === 'despesas' ? 'categoria' : 'valor'), [form], tab === 'despesas' || tab === 'alimentacao' ? 'etiqueta' : 'lapis');
     };
     b2.onclick = () => confirmar('Apagar ' + lista.length + '?', 'Apagar os ' + lista.length + ' lançamentos encontrados com "' + nome + '"? Não dá para desfazer.', 'Apagar todos', () => G.apagarVarios(tab, lista.map((r) => r._linha)));
     box.replaceChildren(mk('span', null, lista.length + ' encontrados'), b1, b2);
@@ -465,6 +476,16 @@
     const id = inp.getAttribute('data-busca'); BUSCA[id] = inp.value;
     const el = document.querySelector('[data-draw="' + id + '"]'); if (el && DESENHOS[id]) DESENHOS[id](el);
   });
+  if (H.precos) {
+    const P = H.precos;
+    comBusca('t_precos', 'alimentacao', (r) => (r['Produto padronizado'] || r['Descrição no cupom']) && P.noGrupo(r, P.grupoAtual()) && P.noMes(r), (el, filtro) => H.tabela(el, 'alimentacao', filtro, [
+      {k: 'Produto padronizado', f: (v, r) => v || r['Descrição no cupom'] || ''}, {k: 'Data', f: dtc}, {k: 'Estabelecimento', f: (v) => String(v || '').replace(/ \(.*\)$/, ''), cls: 'fz-mut'},
+      {k: 'Marca', f: (v) => v || '', cls: 'fz-mut'}, {k: 'Categoria', cls: 'fz-mut'},
+      {k: 'Preço total', f: brl, cls: num}, {k: 'Preço por kg / L / un', f: (v, r) => (typeof v === 'number' ? brl(v) + (r['Unidade de medida'] ? '/' + r['Unidade de medida'] : '') : ''), cls: num},
+    ], {ordem: (a, b) => String(b.Data).localeCompare(String(a.Data)) || String(a.Categoria).localeCompare(String(b.Categoria)), max: 300, vazio: 'Nenhum item aqui.', toque: tocar('alimentacao')}));
+    // Trocar o grupo pelos botões de cima também atualiza a busca/ações.
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-pgrupo]')) setTimeout(() => { const el = document.querySelector('[data-draw="t_precos"]'); if (el && DESENHOS.t_precos) DESENHOS.t_precos(el); }, 50); });
+  }
   comBusca('t_pagar', 'pagar', (r) => r.Credor && r['Status do pagamento'] !== 'Pago', (el, filtro) => H.tabela(el, 'pagar', filtro, [
     {k: 'Credor'}, {k: 'Vencimento', f: (v) => dt(v) || 'sem data'}, {k: 'Descrição', cls: 'fz-desc fz-mut'}, {k: 'Valor', f: brl, cls: num}, {k: 'Situação', cls: sit},
   ], {ordem: porVenc, vazio: 'Nenhuma conta em aberto.', toque: tocar('pagar'), acoes: (r) => [
