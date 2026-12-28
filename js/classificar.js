@@ -39,6 +39,7 @@
     [/shampoo|sabonete|salao|cabelo|barbearia|barbeiro|\bunha|manicure|perfume|maquiagem|desodorante|creme|depila/, 'Higiene e beleza', ''],
     [/presente|aniversario|doacao|\bajuda\b|vaquinha/, 'Presentes e doações', ''],
     [/cinema|passeio|praia|lazer|\bshow\b|parque|\bclube\b|ingresso|viagem/, 'Lazer', ''],
+    [/jucara|farinha|tapioca seca|goma|camarao seco/, 'Alimentação', 'Feira'],
     [/ifood|delivery|rappi|pizza|hamburg|burger|\blanche delivery/, 'Alimentação', 'Delivery'],
     [/restaurante|almoco|jantar|marmita|quentinha|self service|churrascaria|lanchonete/, 'Alimentação', 'Refeição fora'],
     [/\bbolo|\bdoce|lanche|salgad|acai|sorvete|pastel|coxinha|pipoca|chocolate|brigadeiro|bombom|biscoito|refrigerante|\brefri\b|\bsuco\b|cafe da manha|tapioca|cuscuz/, 'Alimentação', 'Lanches'],
