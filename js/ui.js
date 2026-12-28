@@ -511,7 +511,7 @@
       });
       const us = Object.keys(q);
       const tot = lista.reduce((a, r) => a + val(r), 0);
-      return {nome, tot, n: lista.length, q, us, menor, lojas, medio: us.length === 1 && q[us[0]] > 0 ? {p: tot / q[us[0]], u: us[0]} : null};
+      return {lista, nome, tot, n: lista.length, q, us, menor, lojas, medio: us.length === 1 && q[us[0]] > 0 ? {p: tot / q[us[0]], u: us[0]} : null};
     };
     const grupos = [...mapa].map(([sg, gm]) => {
       const itens = [...gm].map(([it, lista]) => resumo(it, lista)).sort((a, b) => b.tot - a.tot);
@@ -536,6 +536,9 @@
         else if (x.medio) v.appendChild(mk('small', null, brl(x.medio.p) + '/' + x.medio.u));
         const t = mk('div', 'fz-pi-t'); const f = mk('div', 'fz-pi-f'); f.style.background = cor; f.style.width = (x.tot / maxIt * 100) + '%'; t.appendChild(f);
         it.append(n, v, t);
+        // Toque no produto: abre para dizer o que é e o grupo (o mais recente; a opção de aplicar às outras compras vem marcada).
+        it.classList.add('fz-toque'); it.tabIndex = 0; it.setAttribute('role', 'button');
+        it.addEventListener('click', () => { const r = x.lista.slice().sort((a, b) => String(b.Data).localeCompare(String(a.Data)))[0]; if (r && window.FZ) window.FZ.editar('alimentacao', r); });
         if (x.lojas.size > 1) {
           const u = x.medio ? x.medio.u : (['kg', 'L'].find((k) => x.us.includes(k)) || x.us[0]);
           const mn = x.menor[u];
