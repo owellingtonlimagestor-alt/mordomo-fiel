@@ -114,6 +114,9 @@
         const o = {Categoria: cat, Tipo: tipo};
         if (sub && !r.Subcategoria) o.Subcategoria = sub;
         // A descrição era o nome de quem recebeu: troca pelo que foi e guarda o nome na observação (para o app aprender).
+        // Extrato ("PIX ENVIADO - FULANO"): guarda o nome para o app aprender.
+        const pb = C().paraDoBanco(r['Descrição']);
+        if (pb && !/Pago para:/.test(String(r['Observação'] || ''))) o['Observação'] = [String(r['Observação'] || '').trim(), 'Pago para: ' + pb].filter(Boolean).join(' · ');
         if (d && (q.porPara || C().norm(r['Descrição']) === C().norm(q.nome) || !r['Descrição'])) {
           o['Descrição'] = F().texto(d);
           if (!C().paraDe(r) && r['Descrição'] && !q.porPara && !/\b(pix|ted|doc|transf|pagamento|pagto|compra|d[eé]bito|boleto|saque|tarifa)\b/i.test(r['Descrição'])) o['Observação'] = [r['Observação'], 'Pago para: ' + r['Descrição']].filter(Boolean).join(' · ');

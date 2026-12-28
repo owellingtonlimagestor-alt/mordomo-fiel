@@ -61,7 +61,13 @@
   const rows = (id) => (window.FZ && window.FZ.rows ? window.FZ.rows(id) : []);
   const recentes = () => rows('despesas').slice().sort((a, b) => String(b['Data para análise'] || '').localeCompare(String(a['Data para análise'] || '')));
   const classificado = (r) => r.Categoria && r.Categoria !== 'Outros';
-  const paraDe = (r) => { const m = String(r['Observação'] || '').match(/Pago para: ([^·]+)/); return m ? m[1].trim() : ''; };
+  // Nome de quem recebeu num texto de extrato: "PIX ENVIADO - IRALDINA ARAUJO" → "Iraldina Araujo".
+  const paraDoBanco = (desc) => {
+    const d = String(desc || '').trim(); if (!/^(pix|ted|doc|transf)/i.test(d)) return '';
+    const resto = d.replace(/^(pix|ted|doc|transfer[eê]ncia|transf\.?)\s*(enviad[oa]|recebid[oa]|emitid[oa]|realizad[oa]|agendad[oa]|qr ?code)?\s*[-–:]*\s*/i, '').replace(/\s*[-–]\s*\d.*$/, '').trim();
+    return /[a-zà-ú]{3,}/i.test(resto) && !/\d{3,}/.test(resto) ? nomeBonito(resto) : '';
+  };
+  const paraDe = (r) => { const m = String(r['Observação'] || '').match(/Pago para: ([^·]+)/); return m ? m[1].trim() : paraDoBanco(r['Descrição']); };
 
   // O que a família já escreveu antes com as mesmas palavras.
   const porHistorico = (desc) => {
@@ -86,5 +92,5 @@
   // Nome bonito: "ANA BEATRIZ SILVA" → "Ana Beatriz Silva".
   const nomeBonito = (s) => String(s || '').trim().toLowerCase().replace(/(^|[\s.-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase()).replace(/\b(Ltda|Me|Eireli|S\/?a)\b/gi, (m) => m.toUpperCase());
 
-  window.MFC = {norm, porPalavras, porHistorico, porRecebedor, sugerir, nomeBonito, paraDe};
+  window.MFC = {norm, porPalavras, porHistorico, porRecebedor, sugerir, nomeBonito, paraDe, paraDoBanco};
 })();
