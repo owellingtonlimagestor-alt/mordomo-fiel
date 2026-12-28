@@ -672,3 +672,16 @@ body, .fz, .fz-modal-c, .fz-toast, .fz-tela, .fz-tour { font-family: "Manrope", 
 .fz-massa span { flex-basis: 100%; }
 .fz-massa .fz-acao { flex: 1 1 0; justify-content: center; min-height: 42px; border: 1px solid #2A3A58; border-radius: 10px; background: #172238; color: #E2E8F0; font-weight: 600; }
 .fz-massa .fz-acao-del { color: #FB7185; border-color: rgba(244,63,94,.35); background: none; }
+
+/* Câmera: QR do cupom e foto */
+.fz-cam { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; align-items: center; justify-content: center; }
+.fz-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fz-cam-mira { position: relative; width: 64vmin; height: 64vmin; max-width: 300px; max-height: 300px; border-radius: 22px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); border: 3px solid #E9B949; }
+.fz-cam-dica { position: absolute; top: calc(18px + env(safe-area-inset-top)); left: 16px; right: 16px; text-align: center; color: #fff; font-weight: 700; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.fz-cam-leg { position: absolute; bottom: calc(118px + env(safe-area-inset-bottom)); left: 16px; right: 16px; text-align: center; color: #E2E8F0; font-size: 13.5px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.fz-cam-barra { position: absolute; bottom: calc(26px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; align-items: center; justify-content: space-evenly; }
+.fz-cam-b { width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.fz-cam-b .fz-ic { width: 24px; height: 24px; }
+.fz-cam-foto { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: #E9B949; cursor: pointer; }
+.fz-passos { margin: 12px 0 14px; padding-left: 20px; color: #CBD5E1; font-size: 14px; line-height: 1.6; }
+#fz-modal-c .fz-btn-sec { width: 100%; margin-top: 8px; }

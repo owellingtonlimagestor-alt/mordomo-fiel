@@ -7,6 +7,7 @@
     pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs',
     zip: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
     ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+    qr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
   }, window.MF_LIBS || {});
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const brl = (v) => (typeof v === 'number' ? v.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}) : '—');
@@ -362,11 +363,98 @@
     F.abrirModal('Conferir os comprovantes', [resumo, ...(contasW.length ? [labW] : []), labS, peW, lst], 'conversa');
   }
 
+  // ---------- QR code do cupom fiscal (NFC-e) ----------
+  // Lê o QR de uma imagem/vídeo: usa o leitor do próprio celular (BarcodeDetector) e, se não houver, a biblioteca jsQR.
+  let detector = null;
+  async function lerQR(fonte) {
+    try {
+      if (!detector && 'BarcodeDetector' in window) { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) detector = new window.BarcodeDetector({formats: ['qr_code']}); }
+      if (detector) { const r = await detector.detect(fonte); if (r && r[0]) return r[0].rawValue; return null; }
+    } catch (e) { /* cai para o jsQR */ }
+    const jsQR = await script(LIBS.qr, 'jsQR');
+    const w = fonte.videoWidth || fonte.width; const h = fonte.videoHeight || fonte.height; if (!w || !h) return null;
+    const esc = Math.min(1, 1000 / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * esc); c.height = Math.round(h * esc);
+    const ctx = c.getContext('2d', {willReadFrequently: true}); ctx.drawImage(fonte, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height); const r = jsQR(d.data, c.width, c.height, {inversionAttempts: 'attemptBoth'});
+    return r ? r.data : null;
+  }
+  // Separa o que vem dentro do QR da NFC-e (chave de 44 dígitos; offline traz também dia e total).
+  function dadosNFCe(txt) {
+    const t = String(txt || ''); const m = t.match(/[?&]p=([^&#]+)/i); const p = m ? decodeURIComponent(m[1]).split('|') : [];
+    const chave = (p[0] || t).replace(/\D/g, '').match(/\d{44}/);
+    if (!chave) return null;
+    const k = chave[0]; const o = {url: /^https?:/i.test(t) ? t : '', chave: k, ano: '20' + k.slice(2, 4), mes: k.slice(4, 6), cnpj: k.slice(6, 20), numero: String(Number(k.slice(25, 34)))};
+    if (p.length >= 8) { const dia = (p[3] || '').padStart(2, '0'); const v = Number(String(p[4] || '').replace(',', '.')); if (/^\d{2}$/.test(dia)) o.data = o.ano + '-' + o.mes + '-' + dia; if (v > 0) o.valor = v; }
+    return o;
+  }
+  const fmtCNPJ = (c) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  function mostrarNFCe(txt, depois) {
+    const n = dadosNFCe(txt);
+    if (!n) { F.abrirModal('QR code lido', [mk('p', 'fz-hint', 'Não é o QR de um cupom fiscal. Conteúdo: ' + String(txt).slice(0, 200))], 'qr'); return; }
+    const info = mk('div', 'fz-mes-ls');
+    const l = (a, b) => { const d = mk('div', 'fz-mes-l'); d.append(mk('span', null, a), mk('b', null, b)); return d; };
+    info.append(l('Nota nº', n.numero), l('CNPJ da loja', fmtCNPJ(n.cnpj)), l('Emitida em', n.data ? dtc(n.data) + '/' + n.ano : n.mes + '/' + n.ano));
+    if (n.valor) info.appendChild(l('Total', brl(n.valor)));
+    const passos = mk('ol', 'fz-passos');
+    ['Toque em "Abrir a nota na SEFAZ".', 'Se aparecer "Não sou robô", marque a caixinha.', 'Na nota, toque em compartilhar (ou baixar o PDF) e escolha o Mordomo Fiel. Se baixou, envie pelo botão Extrato.', 'O app lê todos os itens e preços e lança a compra.'].forEach((x) => passos.appendChild(mk('li', null, x)));
+    const itens = [mk('p', 'fz-hint', 'Cupom fiscal encontrado. A forma mais certa de lançar todos os itens é pela nota na SEFAZ:'), info, passos];
+    if (n.url) { const a = mk('a', 'fz-btn', 'Abrir a nota na SEFAZ'); a.href = n.url; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'block'; a.style.textAlign = 'center'; a.style.textDecoration = 'none'; itens.push(a); }
+    else itens.push(mk('p', 'fz-hint', 'Chave de acesso: ' + n.chave.replace(/(\d{4})/g, '$1 ').trim()));
+    const tot = mk('button', 'fz-btn fz-btn-sec', n.valor ? 'Lançar só o total agora (' + brl(n.valor) + ')' : 'Lançar só o total agora (digito o valor)'); tot.type = 'button';
+    tot.onclick = () => F.formulario('gasto', {valor: n.valor ? n.valor.toFixed(2).replace('.', ',') : '', data: n.data || '', cat: 'Alimentação', desc: 'Compra no mercado · nota ' + n.numero});
+    itens.push(tot);
+    if (depois) { const b = mk('button', 'fz-link', 'Ler a foto mesmo assim'); b.type = 'button'; b.onclick = () => { F.fechar(); depois(); }; itens.push(b); }
+    F.abrirModal('Cupom fiscal', itens, 'qr');
+  }
+  F.mostrarNFCe = mostrarNFCe; F.dadosNFCe = dadosNFCe;
+
+  // Câmera ao vivo: aponta para o QR do cupom (lê sozinho) ou tira a foto de um comprovante.
+  async function camera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { escolher('image/*', true); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false}); }
+    catch (e) { escolher('image/*', true); return; }
+    const tela = mk('div', 'fz-cam'); const v = mk('video'); v.playsInline = true; v.muted = true; v.srcObject = stream;
+    const mira = mk('div', 'fz-cam-mira'); const dica = mk('div', 'fz-cam-dica', 'Aponte para o QR code do cupom fiscal');
+    const barra = mk('div', 'fz-cam-barra');
+    const sair = mk('button', 'fz-cam-b'); sair.type = 'button'; sair.appendChild(window.IC('fechar')); sair.setAttribute('aria-label', 'Fechar');
+    const foto = mk('button', 'fz-cam-foto'); foto.type = 'button'; foto.setAttribute('aria-label', 'Tirar foto do comprovante');
+    const gal = mk('button', 'fz-cam-b'); gal.type = 'button'; gal.appendChild(window.IC('arquivo')); gal.setAttribute('aria-label', 'Escolher da galeria');
+    barra.append(sair, foto, gal);
+    const leg = mk('div', 'fz-cam-leg', 'Comprovante de Pix ou cartão: toque no botão para fotografar');
+    tela.append(v, mira, dica, leg, barra); document.body.appendChild(tela); document.body.classList.add('fz-trava');
+    let vivo = true;
+    const fechar = () => { vivo = false; stream.getTracks().forEach((t) => t.stop()); tela.remove(); document.body.classList.remove('fz-trava'); };
+    sair.onclick = fechar;
+    gal.onclick = () => { fechar(); escolher('image/*,application/pdf'); };
+    foto.onclick = () => {
+      const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+      fechar(); c.toBlob(async (b) => { if (b) abrirArquivo(new File([b], 'foto.jpg', {type: 'image/jpeg'})); }, 'image/jpeg', 0.92);
+    };
+    await v.play().catch(() => {});
+    const loop = async () => {
+      if (!vivo) return;
+      if (v.readyState >= 2) { try { const t = await lerQR(v); if (t && vivo) { if (navigator.vibrate) navigator.vibrate(60); fechar(); mostrarNFCe(t); return; } } catch (e) {} }
+      setTimeout(loop, 350);
+    };
+    loop();
+  }
+  F.camera = camera;
+
   // ---------- Entrada única: decide pelo tipo do arquivo ----------
   async function abrirArquivo(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const nome = file.name || '';
     if (ehZIP(bytes) || /\.zip$/i.test(nome)) return whatsZip(bytes, nome);
+    if (ehImg(bytes)) {
+      // Foto com QR de cupom fiscal: oferece o caminho da SEFAZ (lê todos os itens certinho).
+      try {
+        const bmp = await createImageBitmap(new Blob([bytes]));
+        const q = await lerQR(bmp);
+        if (q && dadosNFCe(q)) return mostrarNFCe(q, () => arquivoUnico(bytes, nome));
+      } catch (e) { /* segue para a leitura da foto */ }
+    }
     if (ehPDF(bytes) || ehImg(bytes)) return arquivoUnico(bytes, nome);
     let txt = new TextDecoder('utf-8').decode(bytes);
     if (/^\s*\{/.test(txt) && txt.includes('"mordomo"')) return importarDados(txt);
@@ -434,7 +522,7 @@
   F.importarDados = importarDados;
 
   F.extras = [
-    {ico: 'camera', tit: 'Foto de comprovante', acao: () => escolher('image/*', true)},
+    {ico: 'camera', tit: 'Câmera: QR do cupom ou foto', acao: () => camera()},
     {ico: 'arquivo', tit: 'PDF ou extrato', acao: () => escolher('.pdf,.ofx,.csv,.txt,.json,application/pdf,text/csv,application/json,image/*')},
     {ico: 'conversa', tit: 'Conversa do WhatsApp', acao: () => escolher('.zip,application/zip')},
   ];
