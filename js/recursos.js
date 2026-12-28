@@ -67,7 +67,7 @@
     const rec = rows('receber').filter((r) => r['Situação'] !== 'Recebido' && typeof r['Valor previsto'] === 'number');
     const pag = rows('pagar').filter((r) => r['Status do pagamento'] !== 'Pago' && typeof r.Valor === 'number');
     // Gasto do dia a dia: média dos últimos 3 meses fechados (sem contas fixas e parcelas).
-    const tot = [1, 2, 3].map((k) => { const a = iso(new Date(h.getFullYear(), h.getMonth() - k, 1)); const b = iso(new Date(h.getFullYear(), h.getMonth() - k + 1, 0)); return rows('despesas').filter((r) => typeof r['Data para análise'] === 'string' && r['Data para análise'] >= a && r['Data para análise'] <= b && !FIXAS_CAT.includes(r.Categoria) && !/conta a pagar|paguei/i.test(String(r['Observação'] || ''))).reduce((x, r) => x + n(r.Valor), 0); }).filter((v) => v > 0);
+    const tot = [1, 2, 3].map((k) => { const a = iso(new Date(h.getFullYear(), h.getMonth() - k, 1)); const b = iso(new Date(h.getFullYear(), h.getMonth() - k + 1, 0)); return rows('despesas').filter((r) => typeof r['Data para análise'] === 'string' && r['Data para análise'] >= a && r['Data para análise'] <= b && !FIXAS_CAT.includes(r.Categoria) && !/transfer/i.test(String(r.Categoria || '')) && !/conta a pagar|paguei/i.test(String(r['Observação'] || ''))).reduce((x, r) => x + n(r.Valor), 0); }).filter((v) => v > 0);
     const dia = tot.length ? tot.reduce((a, b) => a + b, 0) / tot.length : 0;
     const out = []; let comeca = saldo;
     for (let k = 0; k < 3; k++) {

@@ -73,7 +73,7 @@
     if (q.tipo === 'vencida') {
       const r = q.r;
       return [mk('p', 'fz-rev-q', 'A conta "' + r.Credor + '" de ' + brl(r.Valor) + ' venceu em ' + dtc(r.Vencimento) + ' e ainda aparece em aberto. Você já pagou?'),
-        acoes(botao('Já paguei', '', async () => { contou(); F().pagarConta(r); }), botao('Ainda não', 'fz-btn-sec', async () => { adiar(q.k, 3); contou(); desenhar(); }))];
+        acoes(botao('Já paguei', '', async () => { contou(); F().pagarConta(r); }), botao('Ainda não', 'fz-btn-sec', async () => { adiar(q.k, 3); contou(); desenhar(null, true); }))];
     }
     if (q.tipo === 'dup') {
       const li = (r) => { const d = mk('div', 'fz-rev-it'); d.append(mk('b', null, r['Descrição'] || 'Sem descrição'), mk('span', null, dtc(r['Data para análise']) + ' · ' + (r.Categoria || 'Outros') + (r['Forma de pagamento'] ? ' · ' + r['Forma de pagamento'] : ''))); return d; };
@@ -96,16 +96,18 @@
     const sel = mk('select', 'fz-in'); const ops = F().cats().filter((c) => c !== 'Outros').concat(['Outros']);
     const o0 = mk('option', null, 'Escolha a categoria'); o0.value = ''; sel.appendChild(o0);
     ops.forEach((c) => { const o = mk('option', null, c); o.value = c; sel.appendChild(o); });
+    const oN = mk('option', null, '+ Criar categoria'); oN.value = '__nova'; sel.appendChild(oN);
+    const nova = mk('input', 'fz-in'); nova.type = 'text'; nova.placeholder = 'Nome da nova categoria'; nova.hidden = true;
     const dica = mk('span', 'fz-f-d fz-sug');
     let mexeu = false; let sub = '';
     const sug = (t) => { const s = C().sugerir(t, q.nome) || C().porPalavras(q.nome); if (s && !mexeu && ops.includes(s.cat) && s.cat !== 'Outros') { sel.value = s.cat; sub = s.sub || ''; dica.textContent = 'Sugestão: ' + s.cat + (s.sub ? ' · ' + s.sub : ''); } else if (!mexeu) { sub = ''; sel.value = ''; dica.textContent = 'Escolha a categoria. Da próxima vez o app já sabe.'; } };
-    sel.addEventListener('change', () => { mexeu = true; sub = ''; dica.textContent = ''; });
+    sel.addEventListener('change', () => { mexeu = true; sub = ''; dica.textContent = ''; nova.hidden = sel.value !== '__nova'; if (!nova.hidden) nova.focus(); });
     inp.addEventListener('input', () => sug(inp.value));
     sug('');
     const lab1 = mk('label', 'fz-f'); lab1.append(mk('span', 'fz-f-l', 'O que foi?'), inp, dica);
-    const lab2 = mk('label', 'fz-f'); lab2.append(mk('span', 'fz-f-l', 'Categoria'), sel);
+    const lab2 = mk('label', 'fz-f'); lab2.append(mk('span', 'fz-f-l', 'Categoria'), sel, nova);
     const salvar = botao(n > 1 ? 'Salvar nos ' + n : 'Salvar', '', async () => {
-      const d = inp.value.trim(); const cat = sel.value;
+      const d = inp.value.trim(); const cat = sel.value === '__nova' ? nova.value.trim() : sel.value;
       if (!cat) { dica.textContent = 'Escolha a categoria antes de salvar.'; sel.focus(); return; }
       const tipo = (F().TIPO || {})[cat] || 'Discricionária';
       await G.alterarVarios('despesas', q.lst.map((r) => {
@@ -120,26 +122,29 @@
       }));
       await feito(q, n > 1 ? n + ' gastos classificados' : 'Classificado', cat === 'Outros');
     });
-    return [mk('p', 'fz-rev-q', txt), lab1, lab2, acoes(salvar, botao('Depois', 'fz-btn-sec', async () => { adiar(q.k, 1); contou(); desenhar(); }))];
+    return [mk('p', 'fz-rev-q', txt), lab1, lab2, acoes(salvar, botao('Depois', 'fz-btn-sec', async () => { adiar(q.k, 1); contou(); desenhar(null, true); }))];
   }
   const acoes = (...bs) => { const d = mk('div', 'fz-rev-acts'); d.append(...bs); return d; };
 
   let el = null;
-  function desenhar(alvo) {
+  function desenhar(alvo, forca) {
     if (alvo) el = alvo; if (!el) return;
     if (['despesas', 'pagar'].some((id) => dash.data(id).status !== 'ok')) return;
     // Não redesenha no meio de uma resposta (a pessoa pode estar digitando).
-    if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-    const qs = perguntas(); const p = progresso(); const feitas = dia();
+    if (!forca && el.contains(document.activeElement)) return;
+    const qs = perguntas();
+    // Mesma pergunta já na tela: não refaz (o teclado do celular fecha e a tela redesenha; isso apagava o que a pessoa escreveu).
+    if (!forca && !el.hidden && qs[0] && el.dataset.k === qs[0].k) return;
+    el.dataset.k = ''; const p = progresso(); const feitas = dia();
     const livre = ls.get('mf-rev-livre', '') === hoje();
     if (!qs.length || (feitas >= LIMITE && !livre)) {
-      if (qs.length) { const mais = botao('Continuar agora', 'fz-btn-sec', async () => { ls.set('mf-rev-livre', hoje()); desenhar(); }); el.hidden = false; el.replaceChildren(topo(p), mk('p', 'fz-hint', 'Revisão de hoje feita. Faltam ' + qs.length + ': amanhã eu mostro mais.'), acoes(mais)); return; }
+      if (qs.length) { const mais = botao('Continuar agora', 'fz-btn-sec', async () => { ls.set('mf-rev-livre', hoje()); desenhar(null, true); }); el.hidden = false; el.replaceChildren(topo(p), mk('p', 'fz-hint', 'Revisão de hoje feita. Faltam ' + qs.length + ': amanhã eu mostro mais.'), acoes(mais)); return; }
       el.hidden = true; return;
     }
     el.hidden = false;
     const q = qs[0];
     const rod = mk('div', 'fz-rev-rod', (qs.length > 1 ? 'Faltam ' + qs.length + ' para revisar' : 'Última para revisar') + (livre ? '' : ' · hoje ' + (feitas + 1) + ' de ' + LIMITE));
-    el.replaceChildren(topo(p), ...corpo(q), rod);
+    el.replaceChildren(topo(p), ...corpo(q), rod); el.dataset.k = q.k;
   }
   function topo(p) {
     const t = mk('div', 'fz-sec-top'); t.appendChild(mk('h2', null, 'Revisão do mordomo'));

@@ -7,6 +7,7 @@
   // [palavras, categoria, detalhe]. As mais específicas vêm primeiro.
   const REGRAS = [
     [/\bdizimo\b/, 'Dízimo e ofertas', 'Dízimo'],
+    [/transferencia|repasse|para minha conta|mesma titularidade|entre contas|guardar|poupanca|caixinha|cofrinho/, 'Transferências', ''],
     [/\boferta\b|\bigreja\b|adventista|missoes/, 'Dízimo e ofertas', 'Oferta'],
     [/passagem de onibus|\bonibus\b|vale transporte|\bvt\b/, 'Transporte', 'Ônibus'],
     [/\buber\b|\b99\b|99 tecnologia|\btaxi\b|mototaxi|indriver/, 'Transporte', 'Aplicativo'],

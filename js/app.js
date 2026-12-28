@@ -22,7 +22,7 @@
     return pre + String(max + 1).padStart(3, '0');
   };
 
-  const CATS = ['Alimentação', 'Moradia', 'Contas da casa', 'Transporte', 'Saúde', 'Educação', 'Higiene e beleza', 'Vestuário', 'Lazer', 'Assinaturas', 'Dívidas e parcelas', 'Impostos e taxas', 'Dízimo e ofertas', 'Presentes e doações', 'Outros'];
+  const CATS = ['Alimentação', 'Moradia', 'Contas da casa', 'Transporte', 'Saúde', 'Educação', 'Higiene e beleza', 'Vestuário', 'Lazer', 'Assinaturas', 'Dívidas e parcelas', 'Impostos e taxas', 'Dízimo e ofertas', 'Presentes e doações', 'Transferências', 'Outros'];
   const SUBS = {
     'Alimentação': ['Supermercado', 'Feira', 'Padaria', 'Açougue', 'Lanches', 'Refeição fora', 'Delivery', 'Água e gás'],
     'Transporte': ['Ônibus', 'Aplicativo', 'Combustível', 'Manutenção', 'Estacionamento', 'Van escolar'],
