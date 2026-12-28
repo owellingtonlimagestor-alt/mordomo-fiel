@@ -76,6 +76,8 @@
 
   // ---------- Categorias ----------
   const chute = (desc) => {
+    const C = window.MFC; const m = C && (C.porRecebedor(desc) || C.porHistorico(desc) || C.porPalavras(desc));
+    if (m && F.CATS.includes(m.cat)) return m.cat;
     const d = String(desc || '').toLowerCase();
     if (/mercado|supermerc|atacad|assa[ií]|mateus|\bmat\b|carrefour|padaria|a[cç]ougue|carnes|hortifruti|ifood|lanche|restaurante|pizz/.test(d)) return 'Alimentação';
     if (/uber|99 tecnologia|\b99\b|posto|petrol|combust|[oô]nibus|estacion/.test(d)) return 'Transporte';
@@ -146,11 +148,12 @@
 
   function abrirComprovante(c, d) {
     const anexo = d && d.blob ? {blob: d.blob, ext: d.ext} : null;
-    F.formulario('gasto', {valor: c.valor ? c.valor.toFixed(2).replace('.', ',') : '', desc: c.para || '', data: c.data || undefined, forma: c.forma, cat: c.cat || (c.para ? chute(c.para) : undefined)});
+    const para = c.para && window.MFC ? window.MFC.nomeBonito(c.para) : (c.para || '');
+    F.formulario('comprovante', {valor: c.valor ? c.valor.toFixed(2).replace('.', ',') : '', data: c.data || undefined, forma: c.forma, cat: c.cat || 'Outros', para});
     F.anexo = anexo;
     const f = document.querySelector('#fz-modal-c .fz-form');
     const ok = c.valor && c.data;
-    if (f) f.prepend(mk('div', ok ? 'fz-ocr-av' : 'fz-ocr-av fz-ocr-warn', (ok ? 'Li o comprovante. Confira antes de salvar.' : 'Não consegui ler tudo. Complete os campos.') + (anexo ? ' O arquivo será guardado no seu Drive.' : '')));
+    if (f && !ok) f.prepend(mk('div', 'fz-ocr-av fz-ocr-warn', 'Não consegui ler tudo. Complete os campos.'));
     if (ok && jaGasto(c.data, c.valor) && f) f.prepend(mk('div', 'fz-ocr-av fz-ocr-warn', 'Já existe um gasto de ' + brl(c.valor) + ' em ' + dtc(c.data) + '. Veja se não é repetido.'));
   }
 

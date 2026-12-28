@@ -689,3 +689,25 @@ body, .fz, .fz-modal-c, .fz-toast, .fz-tela, .fz-tour { font-family: "Manrope", 
 .fz-cupom-orig { display: flex; flex-direction: column; gap: 3px; background: #0E1626; border: 1px dashed #33476B; border-radius: 12px; padding: 10px 12px; margin-bottom: 4px; }
 .fz-cupom-orig span { font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
 .fz-cupom-orig b { font-family: ui-monospace, monospace; font-size: 14px; color: #E2E8F0; }
+
+/* Comprovante: resumo do que foi lido + sugestão de categoria */
+.fz-form [hidden] { display: none !important; }
+.fz-comp { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: rgba(233,185,73,.08); border: 1px solid rgba(233,185,73,.25); }
+.fz-comp-l { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fz-comp-l b { font-size: 1.35rem; color: var(--ouro, #E9B949); }
+.fz-comp-l span, .fz-comp-p { font-size: .88rem; opacity: .8; }
+.fz-lnk { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--ouro, #E9B949); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.fz-sug { color: var(--ouro, #E9B949); opacity: .95; }
+
+/* Revisão do mordomo */
+.fz-rev { display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(233,185,73,.3); }
+.fz-rev-top { display: flex; flex-direction: column; gap: 6px; }
+.fz-rev-pct { font-size: .85rem; opacity: .8; }
+.fz-rev-bar { height: 6px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.fz-rev-fill { height: 100%; background: var(--ouro, #E9B949); border-radius: 6px; transition: width .4s; }
+.fz-rev-q { margin: 0; font-size: 1rem; line-height: 1.4; }
+.fz-rev-it { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); }
+.fz-rev-it span { font-size: .82rem; opacity: .7; }
+.fz-rev-acts { display: flex; gap: 8px; }
+.fz-rev-acts .fz-btn { flex: 1; }
+.fz-rev-rod { font-size: .78rem; opacity: .6; text-align: center; }

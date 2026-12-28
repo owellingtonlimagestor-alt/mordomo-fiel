@@ -357,6 +357,7 @@
     const err = mk('div', 'fz-f-err'); err.hidden = true;
     const bt = mk('button', 'fz-btn', ed ? 'Salvar alteração' : 'Salvar'); bt.type = 'submit';
     form.append(err, bt);
+    if (F.depois && !ed) F.depois(form, ent, pre || {});
     if (ed) {
       const del = mk('button', 'fz-btn fz-btn-del'); del.type = 'button'; del.append(window.IC('lixeira'), document.createTextNode('Apagar este lançamento'));
       del.onclick = () => confirmar('Apagar?', 'Apagar "' + (ed.E.nome(ed.r) || 'este lançamento') + '" da planilha? Não dá para desfazer.', 'Apagar', async () => {
@@ -410,6 +411,96 @@
     const r = mk('div', 'fz-m-acts'); r.append(c, b);
     abrirModal(titulo, [p, r], 'alerta');
   }
+
+  // Comprovante compartilhado: o app já leu valor, data e quem recebeu. Só pergunta o que foi.
+  const contaAberta = (valor, data, para) => {
+    if (typeof valor !== 'number' || !data) return null;
+    const t = new Date(data + 'T12:00:00');
+    const pn = window.MFC ? window.MFC.norm(para) : '';
+    const cand = rows('pagar').filter((r) => r['Status do pagamento'] !== 'Pago' && typeof r.Valor === 'number' && Math.abs(r.Valor - valor) < 0.005 && typeof r.Vencimento === 'string')
+      .map((r) => ({r, dias: (new Date(r.Vencimento + 'T12:00:00') - t) / 864e5}))
+      .filter((x) => x.dias >= -40 && x.dias <= 20);
+    if (!cand.length) return null;
+    // Prefere a que tem o nome de quem recebeu; depois a de vencimento mais perto.
+    const nomeBate = (r) => pn && window.MFC.norm(r.Credor).split(' ').some((w) => w.length >= 4 && pn.includes(w));
+    cand.sort((a, b) => (nomeBate(b.r) - nomeBate(a.r)) || (Math.abs(a.dias) - Math.abs(b.dias)));
+    return cand[0].r;
+  };
+  FORMS.comprovante = {tit: 'Comprovante', ico: 'gasto', campos: [
+    {k: 'desc', rot: 'O que foi?', tipo: 'texto', obrig: true, ph: 'Ex.: bolo de pote, energia, mercado'},
+    {k: 'cat', rot: 'Categoria', tipo: 'sel', ops: cats, outra: true, obrig: true},
+    {k: 'sub', rot: 'Detalhe (opcional)', tipo: 'texto', lista: (v) => SUBS[v.cat] || unicos('despesas', 'Subcategoria')},
+    {k: 'valor', rot: 'Valor (R$)', tipo: 'valor', obrig: true},
+    {k: 'data', rot: 'Data', tipo: 'data', padrao: hoje},
+    {k: 'forma', rot: 'Como pagou', tipo: 'sel', ops: () => FORMAS},
+    {k: 'quem', rot: 'Quem pagou', tipo: 'texto', padrao: meuNome, lista: () => unicos('despesas', 'Quem pagou')},
+    {k: 'conta', rot: 'Saiu de qual conta', tipo: 'sel', ops: opsConta, padrao: contaPadrao, dica: 'O saldo dessa conta diminui sozinho. Cartão de crédito: escolha "Não mexer no saldo".'},
+  ], depois: (form, ent, pre) => {
+    const C = window.MFC; const st = {para: pre.para || '', conta: null, ck: null};
+    FORMS.comprovante.st = st;
+    const lab = (k) => form.querySelector('[name="' + k + '"]').closest('label');
+    const desc = form.querySelector('[name="desc"]'); const sel = form.querySelector('select[name="cat"]'); const sub = form.querySelector('[name="sub"]');
+    // Resumo do que foi lido; valor, data, forma e quem ficam escondidos até a pessoa pedir.
+    const lido = pre.valor && pre.data;
+    const res = mk('div', 'fz-comp');
+    const linha = mk('div', 'fz-comp-l');
+    linha.append(mk('b', null, 'R$ ' + (pre.valor || '?')), mk('span', null, [pre.data ? pre.data.split('-').reverse().slice(0, 2).join('/') : '', pre.forma || ''].filter(Boolean).join(' · ')));
+    res.appendChild(linha);
+    if (st.para) res.appendChild(mk('span', 'fz-comp-p', 'Para ' + st.para));
+    const corr = mk('button', 'fz-lnk', 'Corrigir valor ou data'); corr.type = 'button';
+    const escondidos = ['valor', 'data', 'forma', 'quem'].map(lab);
+    corr.onclick = () => { escondidos.forEach((l) => { l.hidden = false; }); corr.remove(); };
+    if (lido) { escondidos.forEach((l) => { l.hidden = true; }); res.appendChild(corr); }
+    form.prepend(res);
+    // Sugestão automática da categoria enquanto a pessoa escreve. Se ela mudar a categoria na mão, o app para de mexer.
+    let mexeu = false; const aviso = mk('span', 'fz-f-d fz-sug'); desc.closest('label').appendChild(aviso);
+    sel.addEventListener('change', () => { mexeu = true; });
+    sub.addEventListener('input', () => { mexeu = true; });
+    const aplica = (s, txt) => {
+      if (!s || mexeu) return;
+      if (![...sel.options].some((o) => o.value === s.cat)) { const o = mk('option', null, s.cat); o.value = s.cat; sel.insertBefore(o, sel.lastChild); }
+      sel.value = s.cat; sub.value = s.sub || '';
+      aviso.textContent = txt || ('Categoria: ' + s.cat + (s.sub ? ' · ' + s.sub : ''));
+    };
+    desc.addEventListener('input', () => {
+      const s = C.sugerir(desc.value, st.para);
+      if (s) aplica(s, (s.fonte === 'historico' ? 'Como da última vez: ' : 'Categoria: ') + s.cat + (s.sub ? ' · ' + s.sub : ''));
+      else if (!mexeu) aviso.textContent = desc.value.trim().length > 2 ? 'Não reconheci. Escolha a categoria abaixo; da próxima vez o app já sabe.' : '';
+    });
+    // Mesmo recebedor de antes: já preenche e só pede confirmação.
+    const ant = C.porRecebedor(st.para);
+    if (ant && !pre.desc) {
+      if (ant.desc) desc.value = ant.desc;
+      aplica(ant, 'Da última vez para ' + st.para.split(' ')[0] + ' foi ' + (ant.desc ? '"' + ant.desc + '" (' + ant.cat + ')' : ant.cat) + '. Confira e salve.');
+    } else if (!pre.desc && st.para) {
+      const emp = C.porPalavras(st.para);
+      if (emp) { desc.value = emp.sub || st.para; aplica(emp, 'Reconheci ' + st.para + ': ' + emp.cat + (emp.sub ? ' · ' + emp.sub : '') + '. Confira e salve.'); }
+    }
+    // Conta que já estava em "A pagar" com o mesmo valor: marca como paga em vez de contar duas vezes.
+    const r = contaAberta(valor(pre.valor), pre.data, st.para);
+    if (r) {
+      st.conta = r;
+      const l = mk('label', 'fz-f fz-f-chk'); st.ck = mk('input'); st.ck.type = 'checkbox'; st.ck.checked = true;
+      const vc = String(r.Vencimento).split('-').reverse().slice(0, 2).join('/');
+      l.append(st.ck, mk('span', null, 'É a conta "' + r.Credor + '" (vence ' + vc + ') que estava em A pagar. Marcar como paga.'));
+      form.querySelector('.fz-f-err').before(l);
+      if (!desc.value) { desc.value = r.Credor + (r['Descrição'] ? ' · ' + r['Descrição'] : ''); }
+      if (r.Categoria) aplica({cat: r.Categoria, sub: ''}, 'Categoria da conta: ' + r.Categoria);
+    }
+    setTimeout(() => { if (!desc.value) desc.focus(); }, 60);
+  }, salvar: async (v) => {
+    const st = FORMS.comprovante.st || {};
+    let obs = '';
+    const anexo = window.FZ && window.FZ.anexo;
+    if (anexo) { try { obs = await G.enviarArquivo(anexo.blob, 'comprovante ' + v.data + ' ' + String(v.valor).replace('.', ',') + (anexo.ext || '.jpg')); } catch (e) { obs = ''; } window.FZ.anexo = null; }
+    const mexe = v.conta && v.conta !== SEM_CONTA && v.forma !== 'Cartão de crédito' && v.forma !== 'Vale-alimentação';
+    const pagou = st.conta && st.ck && st.ck.checked;
+    if (pagou) await G.alterar('pagar', st.conta._linha, {'Status do pagamento': 'Pago', 'Data do pagamento': paraPlanilha(v.data)});
+    await G.acrescentar('despesas', {ID: proxId('despesas', 'D'), Data: paraPlanilha(v.data), 'Quem pagou': texto(v.quem), Categoria: v.cat, Subcategoria: texto(v.sub), 'Descrição': texto(v.desc), Valor: v.valor, 'Forma de pagamento': v.forma, Tipo: TIPO[v.cat] || 'Discricionária',
+      'Observação': [obs, st.para ? 'Pago para: ' + st.para : '', pagou ? 'Conta ' + (st.conta.ID || '') : '', mexe ? 'Saiu de: ' + v.conta : ''].filter(Boolean).join(' · ')});
+    if (mexe) await ajustarSaldo(v.conta, -v.valor, v.data);
+    FORMS.comprovante.st = null;
+  }};
 
   // Ação "Paguei": marca a conta como paga e lança o gasto.
   FORMS.paguei = {tit: 'Registrar pagamento', ico: 'check', campos: [
@@ -591,5 +682,6 @@
   $('#fz-mais').addEventListener('click', menu);
   window.addEventListener('load', iniciar);
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) formulario(b.getAttribute('data-form')); });
-  window.FZ = Object.assign(window.FZ || {}, {ajustarSaldo, editar, cats, telaLogin, iniciar, formulario, menu, recarregar, abrirModal, fechar, aviso, rows, proxId, paraPlanilha, texto, valor, CATS, TIPO, FORMAS});
+  const pagarConta = (r) => { FORMS.paguei.alvo = r; formulario('paguei', {valor: fmtV(r.Valor)}); };
+  window.FZ = Object.assign(window.FZ || {}, {pagarConta, SUBS, ajustarSaldo, editar, cats, telaLogin, iniciar, formulario, menu, recarregar, abrirModal, fechar, aviso, rows, proxId, paraPlanilha, texto, valor, CATS, TIPO, FORMAS});
 })();
