@@ -254,11 +254,11 @@
   // Itens dos cupons (aba COMPRAS)
   const GRUPOS_ITEM = ['Alimentos básicos', 'Hortifruti', 'Carnes e proteínas', 'Laticínios', 'Bebidas', 'Lanches e guloseimas', 'Higiene pessoal', 'Produtos de limpeza', 'Saúde', 'Material escolar', 'Casa e utilidades', 'Pet', 'Outros'];
   FORMS.compraItem = {tit: 'Item da compra', ico: 'carrinho', campos: [
-    {k: 'prod', rot: 'Produto', tipo: 'texto', obrig: true},
+    {k: 'prod', rot: 'O que é este produto?', tipo: 'texto', obrig: true, ph: 'Ex.: Panetone', dica: 'O que veio escrito no cupom não muda. Nas próximas compras, o app já reconhece.'},
     {k: 'cat', rot: 'Grupo', tipo: 'sel', ops: (pv) => GRUPOS_ITEM.concat(pv && !GRUPOS_ITEM.includes(pv) ? [pv] : []), obrig: true},
     {k: 'valor', rot: 'Preço total (R$)', tipo: 'valor', obrig: true},
   ], salvar: () => {}};
-  EDITA.alimentacao = {form: 'compraItem', nome: (r) => r['Produto padronizado'], pre: (r) => ({prod: r['Produto padronizado'] || r['Descrição no cupom'], cat: r.Categoria || 'Outros', valor: fmtV(r['Preço total'])}),
+  EDITA.alimentacao = {form: 'compraItem', nome: (r) => r['Produto padronizado'], pre: (r) => ({prod: (r['Descrição no cupom'] && r['Produto padronizado'] !== r['Descrição no cupom']) ? r['Produto padronizado'] : '', cat: r.Categoria || 'Outros', valor: fmtV(r['Preço total'])}),
     obj: (v) => ({'Produto padronizado': texto(v.prod), Categoria: v.cat, 'Preço total': v.valor})};
   const editar = (id, r) => { const E = EDITA[id]; if (!E || !r) return; formulario(E.form, E.pre(r), {id, r, E}); };
 
@@ -335,16 +335,22 @@
       if (c.dica) lab.appendChild(mk('span', 'fz-f-d', c.dica));
       form.appendChild(lab);
     });
+    if (ed && ed.id === 'alimentacao') {
+      const orig = ed.r['Descrição no cupom'] || ed.r['Produto padronizado'] || '';
+      const cx = mk('div', 'fz-cupom-orig'); cx.append(mk('span', null, 'Como veio no cupom'), mk('b', null, orig));
+      form.prepend(cx);
+    }
     // Parcelas/repetições: oferece aplicar a mudança nas outras em aberto.
     let irmaos = [], todas = null;
     if (ed && (ed.id === 'pagar' || ed.id === 'receber' || ed.id === 'alimentacao')) {
       const chave = ed.id === 'pagar' ? 'Credor' : ed.id === 'receber' ? 'Origem' : 'Produto padronizado';
       const aberto = (r) => (ed.id === 'pagar' ? r['Status do pagamento'] !== 'Pago' : ed.id === 'receber' ? r['Situação'] !== 'Recebido' : true);
-      const nome = String(ed.r[chave] || '').trim().toLowerCase();
-      irmaos = rows(ed.id).filter((r) => r._linha !== ed.r._linha && aberto(r) && String(r[chave] || '').trim().toLowerCase() === nome);
+      const chaveDe = (r) => String((ed.id === 'alimentacao' ? (r['Descrição no cupom'] || r['Produto padronizado']) : r[chave]) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const nome = chaveDe(ed.r);
+      irmaos = rows(ed.id).filter((r) => r._linha !== ed.r._linha && aberto(r) && chaveDe(r) === nome);
       if (irmaos.length) {
         const lab = mk('label', 'fz-f fz-f-chk'); todas = mk('input'); todas.type = 'checkbox'; todas.checked = true;
-        lab.append(todas, mk('span', null, ed.id === 'alimentacao' ? 'Mudar o grupo também nas outras ' + irmaos.length + ' compras de "' + ed.r[chave] + '"' : 'Aplicar também às outras ' + irmaos.length + ' em aberto de "' + ed.r[chave] + '" (nome, categoria e valor; as datas continuam as mesmas)'));
+        lab.append(todas, mk('span', null, ed.id === 'alimentacao' ? (irmaos.length === 1 ? 'Aplicar também na outra compra deste mesmo produto' : 'Aplicar também nas outras ' + irmaos.length + ' compras deste mesmo produto') : 'Aplicar também às outras ' + irmaos.length + ' em aberto de "' + ed.r[chave] + '" (nome, categoria e valor; as datas continuam as mesmas)'));
         form.appendChild(lab);
       }
     }
@@ -372,6 +378,7 @@
       try {
         if (ed) {
           const obj = ed.E.obj(v);
+          if (ed.id === 'alimentacao' && !ed.r['Descrição no cupom']) obj['Descrição no cupom'] = ed.r['Produto padronizado'] || '';
           await G.alterar(ed.id, ed.r._linha, obj);
           if (ed.id === 'despesas' || ed.id === 'receitas') {
             const antes = ed.id === 'despesas' ? ed.r.Valor : ed.r['Valor líquido recebido'];
@@ -383,9 +390,9 @@
             else if (conta && novoV !== velhoV) await ajustarSaldo(conta, ed.id === 'despesas' ? velhoV - novoV : novoV - velhoV, dm);
           }
           if (todas && todas.checked) {
-            const campos = ed.id === 'pagar' ? ['Credor', 'Categoria', 'Valor'] : ed.id === 'receber' ? ['Origem', 'Titular', 'Valor previsto'] : ['Categoria'];
+            const campos = ed.id === 'pagar' ? ['Credor', 'Categoria', 'Valor'] : ed.id === 'receber' ? ['Origem', 'Titular', 'Valor previsto'] : ['Produto padronizado', 'Categoria'];
             const parte = {}; campos.forEach((c) => { parte[c] = obj[c]; });
-            await G.alterarVarios(ed.id, irmaos.map((r) => [r._linha, parte]));
+            await G.alterarVarios(ed.id, irmaos.map((r) => [r._linha, ed.id === 'alimentacao' && !r['Descrição no cupom'] ? Object.assign({'Descrição no cupom': r['Produto padronizado'] || ''}, parte) : parte]));
           }
         } else await F.salvar(v);
         if (v.quem && !ed) { try { localStorage.setItem('pf-nome', String(v.quem).trim()); } catch (x) {} }
@@ -480,7 +487,7 @@
     const P = H.precos;
     comBusca('t_precos', 'alimentacao', (r) => (r['Produto padronizado'] || r['Descrição no cupom']) && P.noGrupo(r, P.grupoAtual()) && P.noMes(r), (el, filtro) => H.tabela(el, 'alimentacao', filtro, [
       {k: 'Produto padronizado', f: (v, r) => v || r['Descrição no cupom'] || ''}, {k: 'Data', f: dtc}, {k: 'Estabelecimento', f: (v) => String(v || '').replace(/ \(.*\)$/, ''), cls: 'fz-mut'},
-      {k: 'Marca', f: (v) => v || '', cls: 'fz-mut'}, {k: 'Categoria', cls: 'fz-mut'},
+      {k: 'Descrição no cupom', f: (v, r) => (v && v !== r['Produto padronizado'] ? 'cupom: ' + v : ''), cls: 'fz-mut'}, {k: 'Categoria', cls: 'fz-mut'},
       {k: 'Preço total', f: brl, cls: num}, {k: 'Preço por kg / L / un', f: (v, r) => (typeof v === 'number' ? brl(v) + (r['Unidade de medida'] ? '/' + r['Unidade de medida'] : '') : ''), cls: num},
     ], {ordem: (a, b) => String(b.Data).localeCompare(String(a.Data)) || String(a.Categoria).localeCompare(String(b.Categoria)), max: 300, vazio: 'Nenhum item aqui.', toque: tocar('alimentacao')}));
     // Trocar o grupo pelos botões de cima também atualiza a busca/ações.

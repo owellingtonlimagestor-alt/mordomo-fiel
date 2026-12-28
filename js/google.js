@@ -18,7 +18,7 @@ window.G = (function () {
     {id: 'dividas', aba: 'DÍVIDAS', cols: ['Credor', 'Titular', 'Saldo devedor', 'Valor da parcela', 'Parcelas restantes', 'Estratégia de quitação'], din: ['Saldo devedor', 'Valor da parcela'], dat: []},
     {id: 'metas', aba: 'METAS', cols: ['Meta', 'Valor alvo', 'Valor acumulado', 'Prazo desejado', 'Onde está guardado'], din: ['Valor alvo', 'Valor acumulado'], dat: []},
     {id: 'fixas', aba: 'CONTAS FIXAS', cols: ['Conta', 'Categoria', 'Dia de vencimento', 'Valor', 'Situação'], din: ['Valor'], dat: []},
-    {id: 'alimentacao', aba: 'COMPRAS', cols: ['Data', 'Estabelecimento', 'Produto padronizado', 'Marca', 'Categoria', 'Quantidade comprada', 'Unidade de medida', 'Preço total', 'Preço por kg / L / un'], din: ['Preço total', 'Preço por kg / L / un'], dat: ['Data']},
+    {id: 'alimentacao', aba: 'COMPRAS', cols: ['Data', 'Estabelecimento', 'Produto padronizado', 'Marca', 'Categoria', 'Quantidade comprada', 'Unidade de medida', 'Preço total', 'Preço por kg / L / un', 'Descrição no cupom'], din: ['Preço total', 'Preço por kg / L / un'], dat: ['Data']},
     {id: 'reuniao', aba: 'REUNIÃO', cols: ['Assunto', 'Detalhe', 'Situação'], din: [], dat: []},
     {id: 'pendencias', aba: 'PENDÊNCIAS', cols: ['Pendência', 'O que resolve', 'Situação'], din: [], dat: []},
     {id: 'orcamento', aba: 'ORÇAMENTO', cols: ['Categoria', 'Limite mensal'], din: ['Limite mensal'], dat: []},
@@ -165,7 +165,22 @@ window.G = (function () {
   }
 
   // Se alguém apagou uma aba, recria só ela.
+  // Colunas novas em versões novas do app: escreve o título que falta no fim da linha 1 (planilhas antigas).
+  async function completarColunas() {
+    const ex = ABAS.filter((a) => abasInfo[a.aba] != null);
+    const qs = ex.map((a) => 'ranges=' + encodeURIComponent("'" + a.aba + "'!A1:Z1")).join('&');
+    const r = await api(SHEETS + '/' + planilha.id + '/values:batchGet?' + qs);
+    const data = [];
+    ex.forEach((a, i) => {
+      const h = ((r.valueRanges[i] && r.valueRanges[i].values) || [[]])[0] || [];
+      if (h.length >= a.cols.length || !h.length) return;
+      if (!a.cols.slice(0, h.length).every((c, j) => String(h[j]).trim() === c)) return;
+      data.push({range: "'" + a.aba + "'!" + letra(h.length) + '1', values: [a.cols.slice(h.length)]});
+    });
+    if (data.length) await api(SHEETS + '/' + planilha.id + '/values:batchUpdate', {method: 'POST', body: JSON.stringify({valueInputOption: 'RAW', data})});
+  }
   async function completarAbas() {
+    try { await completarColunas(); } catch (e) { if (e.sessao) throw e; }
     const falta = ABAS.filter((a) => abasInfo[a.aba] == null);
     if (!falta.length) return;
     const r = await api(SHEETS + '/' + planilha.id + ':batchUpdate', {method: 'POST', body: JSON.stringify({requests: falta.map((a) => ({addSheet: {properties: {title: a.aba, gridProperties: {frozenRowCount: 1}}}}))})});

@@ -112,15 +112,18 @@
     return 'Outros';
   };
   // O app aprende: se a família já mudou o grupo de um produto, usa o mesmo grupo nas próximas compras.
-  const grupoAprendido = (desc) => {
-    const k = String(desc || '').trim().toLowerCase();
-    const r = F.rows('alimentacao').slice().reverse().find((x) => String(x['Produto padronizado'] || '').trim().toLowerCase() === k && x.Categoria && x.Categoria !== 'Outros');
-    return r ? r.Categoria : grupoItem(desc);
+  // Guarda o que veio escrito no cupom e o nome/grupo que a família deu: na próxima compra, o mesmo texto já entra com o nome e o grupo certos.
+  const semEsp = (x) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const aprendido = (desc) => {
+    const k = semEsp(desc);
+    const r = F.rows('alimentacao').slice().reverse().find((x) => semEsp(x['Descrição no cupom'] || x['Produto padronizado']) === k && ((x.Categoria && x.Categoria !== 'Outros') || (x['Descrição no cupom'] && semEsp(x['Produto padronizado']) !== k)));
+    return r ? {nome: r['Produto padronizado'] || desc, grupo: r.Categoria && r.Categoria !== 'Outros' ? r.Categoria : grupoItem(desc)} : {nome: desc, grupo: grupoItem(desc)};
   };
-  const itensParaCompras = (c) => (c.itens || []).map((i) => ({
-    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(i.desc), Marca: '', Categoria: grupoAprendido(i.desc),
+  F._aprendido = (d) => aprendido(d);
+  const itensParaCompras = (c) => (c.itens || []).map((i) => { const a = aprendido(i.desc); return {
+    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(a.nome), 'Descrição no cupom': F.texto(i.desc), Marca: '', Categoria: a.grupo,
     'Quantidade comprada': i.qtd, 'Unidade de medida': i.un, 'Preço total': i.vtotal, 'Preço por kg / L / un': i.qtd > 0 ? Math.round(i.vtotal / i.qtd * 100) / 100 : '',
-  }));
+  }; });
 
   // ---------- Tela de progresso ----------
   function progresso(titulo) {
