@@ -89,7 +89,8 @@
       const xDesc = L[iCab].its.find((i) => /descri/i.test(i.s)).x;
       const anc = []; const soltas = [];
       for (const l of L.slice(iCab + 1)) {
-        const t = l.its.map((i) => i.s);
+        // Quando o valor unitário é longo, o PDF junta unidade e valor num pedaço só ("Kg 35,886076"): separa.
+        const t = l.its.flatMap((i) => { const m = i.s.match(/^([A-Za-z]{1,5}\d{0,3})\s+(\d+[.,]\d+)$/); return m ? [m[1], m[2]] : [i.s]; });
         if (/qtd\.? total|valor total/i.test(t.join(' '))) break;
         // Unidade: qualquer sigla curta entre a quantidade e o valor unitário (UN, KG, BD, PCT, CX12…). Pega a última, que é a coluna.
         let iu = -1;
