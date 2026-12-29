@@ -123,7 +123,7 @@
   };
   F._aprendido = (d) => aprendido(d);
   const itensParaCompras = (c) => (c.itens || []).map((i) => { const a = aprendido(i.desc); return {
-    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(a.nome), 'Descrição no cupom': F.texto(i.desc), Marca: '', Categoria: a.grupo,
+    Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(i.naoLido ? 'Itens não lidos' : a.nome), 'Descrição no cupom': F.texto(i.desc), Marca: '', Categoria: i.naoLido ? 'Outros' : a.grupo,
     'Quantidade comprada': i.qtd, 'Unidade de medida': i.un, 'Preço total': i.vtotal, 'Preço por kg / L / un': i.qtd > 0 ? Math.round(i.vtotal / i.qtd * 100) / 100 : '',
   }; });
 
@@ -161,8 +161,9 @@
     const v = c.pago != null ? c.pago : c.total;
     const info = mk('div', 'fz-cupom');
     info.append(mk('b', null, c.loja || 'Cupom fiscal'), mk('span', null, (c.data ? dtc(c.data) + ' · ' : '') + (c.itens.length ? c.itens.length + ' itens · ' : '') + 'total ' + brl(v) + (c.desconto ? ' (desconto ' + brl(c.desconto) + ')' : '')));
+    if (c.faltaram) info.appendChild(mk('span', 'fz-ocr-warn', 'Li ' + (c.qtdCupom - c.faltaram) + ' de ' + c.qtdCupom + ' itens. ' + (c.faltaram === 1 ? 'O que faltou entrou' : 'Os ' + c.faltaram + ' que faltaram entraram juntos') + ' como um item em Outros, para o total bater. Me mande esse PDF para eu ajustar a leitura.'));
     const lst = mk('div', 'fz-cupom-l');
-    c.itens.slice(0, 80).forEach((i) => { const r = mk('div', 'fz-cupom-i'); r.append(mk('span', null, i.desc), mk('span', null, brl(i.vtotal))); lst.appendChild(r); });
+    c.itens.slice(0, 120).forEach((i) => { const r = mk('div', 'fz-cupom-i'); r.append(mk('span', null, i.desc), mk('span', null, brl(i.vtotal))); lst.appendChild(r); });
     const dup = v && c.data && jaGasto(c.data, v);
     const ckG = mk('input'); ckG.type = 'checkbox'; ckG.checked = !dup;
     const labG = mk('label', 'fz-ck'); labG.append(ckG, mk('span', null, dup ? 'Lançar como gasto (já existe um gasto desse valor nesse dia)' : 'Lançar também como gasto (' + brl(v) + ')'));

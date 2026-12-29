@@ -91,16 +91,31 @@
       for (const l of L.slice(iCab + 1)) {
         const t = l.its.map((i) => i.s);
         if (/qtd\.? total|valor total/i.test(t.join(' '))) break;
-        const iu = t.findIndex((x, k) => k >= 2 && UN.test(x) && /^\d+(,\d+)?$/.test(t[k - 1]));
-        if (/^\d{3,14}$/.test(t[0]) && iu > 0 && /^\d{1,3}(\.\d{3})*,\d{2}$/.test(t[t.length - 1])) {
-          const u = t[iu].toUpperCase();
-          anc.push({p: l.p, y: l.y, partes: t.slice(1, iu - 1).length ? [{y: l.y, s: t.slice(1, iu - 1).join(' ')}] : [], it: {codigo: t[0], qtd: numBR(t[iu - 1]), un: u === 'N' || u === 'UN' ? 'un' : u === 'KG' ? 'kg' : /^(L|LT)$/.test(u) ? 'L' : u.toLowerCase(), vunit: numBR(t[iu + 1]), vtotal: numBR(t[t.length - 1])}});
+        // Unidade: qualquer sigla curta entre a quantidade e o valor unitário (UN, KG, BD, PCT, CX12…). Pega a última, que é a coluna.
+        let iu = -1;
+        for (let k = t.length - 2; k >= 1; k--) if ((UN.test(t[k]) || /^[A-Za-z]{1,5}\d{0,3}$/.test(t[k])) && /^\d+([.,]\d+)?$/.test(t[k - 1]) && /^\d+([.,]\d+)?$/.test(t[k + 1].replace(/^[x×]\s*/i, ''))) { iu = k; break; }
+        const temCod = /^[A-Za-z0-9.\-\/]{1,20}$/.test(t[0]) && /\d/.test(t[0]);
+        if (iu > 0 && (temCod ? iu >= 2 : iu >= 2) && /^\d{1,3}(\.\d{3})*,\d{2}$/.test(t[t.length - 1])) {
+          const u = t[iu].toUpperCase(); const ini = temCod ? 1 : 0;
+          anc.push({p: l.p, y: l.y, partes: t.slice(ini, iu - 1).length ? [{y: l.y, s: t.slice(ini, iu - 1).join(' ')}] : [], it: {codigo: temCod ? t[0] : '', qtd: numBR(t[iu - 1]), un: u === 'N' || u === 'UN' || u === 'UND' ? 'un' : u === 'KG' ? 'kg' : /^(L|LT)$/.test(u) ? 'L' : u.toLowerCase(), vunit: numBR(t[iu + 1].replace(/^[x×]\s*/i, '')), vtotal: numBR(t[t.length - 1])}});
         } else if (l.its[0].x >= xDesc - 8 && /[A-Za-z0-9]{2,}/.test(t.join(' ')) && !UN.test(t.join(' ')) && !/^(tributo|vl)$/i.test(t.join(' '))) soltas.push({p: l.p, y: l.y, s: t.join(' ')});
       }
       soltas.forEach((so) => { let m2 = null; let d = 1e9; anc.forEach((a) => { if (a.p === so.p && Math.abs(a.y - so.y) < d) { d = Math.abs(a.y - so.y); m2 = a; } }); if (m2 && d < 30) m2.partes.push(so); });
       anc.forEach((a) => out.itens.push(Object.assign({desc: a.partes.sort((x, y) => y.y - x.y).map((x) => x.s).join(' ')}, a.it)));
       const soma = out.itens.reduce((x, i) => x + i.vtotal, 0);
       if (out.total != null && out.desconto && !/Valor a pagar/i.test(txt) && Math.abs(soma - (out.total + out.desconto)) < 0.05) out.pago = out.total;
+    }
+    // Conferência: o cupom diz quantos itens tem. Se faltou algum, o valor que falta entra como um item em Outros, para o total bater.
+    const qc = txt.match(/Qtd\.?\s*total de itens:?\s*(\d+)/i);
+    if (qc) out.qtdCupom = Number(qc[1]);
+    if (out.itens.length && out.qtdCupom > out.itens.length && out.total != null) {
+      const soma = out.itens.reduce((x, i) => x + (i.vtotal || 0), 0);
+      // Com "Valor a pagar", o "Valor total" já é antes do desconto; sem ele, o total já vem com desconto e os itens não.
+      const bruto = out.total + (/Valor a pagar/i.test(txt) ? 0 : (out.desconto || 0));
+      const falta = Math.round((bruto - soma) * 100) / 100;
+      const n = out.qtdCupom - out.itens.length;
+      if (falta > 0.009) out.itens.push({codigo: '', desc: (n === 1 ? '1 item' : n + ' itens') + ' que o app não conseguiu ler', qtd: 1, un: 'un', vunit: falta, vtotal: falta, naoLido: true});
+      out.faltaram = n;
     }
     if (!out.itens.length && !ls) {
       linhas.forEach((l) => { const it = l.match(/^(\d{3,14})\s+(.+?)\s+(\d+(?:,\d+)?)\s+(KG|UN|N|L|PC)\s+[x×]?\s*(\d+(?:,\d+)?)\s+(\d+,\d{2})$/i); if (it) out.itens.push({codigo: it[1], desc: it[2], qtd: numBR(it[3]), un: it[4].toUpperCase() === 'N' ? 'un' : it[4].toLowerCase(), vunit: numBR(it[5]), vtotal: numBR(it[6])}); });
