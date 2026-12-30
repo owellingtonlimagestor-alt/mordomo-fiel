@@ -90,7 +90,7 @@
   const sugerir = (desc, para) => porHistorico(desc) || porPalavras(desc) || (desc ? null : porPalavras(para));
 
   // Nome bonito: "ANA BEATRIZ SILVA" → "Ana Beatriz Silva".
-  const nomeBonito = (s) => String(s || '').trim().toLowerCase().replace(/(^|[\s.-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase()).replace(/\b(Ltda|Me|Eireli|S\/?a)\b/gi, (m) => m.toUpperCase());
+  const nomeBonito = (s) => String(s || '').trim().toLowerCase().replace(/(^|[\s.-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/(?!^)\b(Da|De|Do|Das|Dos|E|Na|No|Nas|Nos|Ao|Aos|Em|Para|Por|Com)\b/g, (m) => m.toLowerCase()).replace(/\b(Inss|Irrf|Fgts|Pat|Dsr|Vt|Vr|Cnpj|Cpf|Sa)\b/g, (m) => m.toUpperCase()).replace(/\bSao\b/g, 'São').replace(/\bLuis\b/g, 'Luís').replace(/\b(Ltda|Me|Eireli|S\/?a)\b/gi, (m) => m.toUpperCase());
 
   window.MFC = {norm, porPalavras, porHistorico, porRecebedor, sugerir, nomeBonito, paraDe, paraDoBanco};
 })();

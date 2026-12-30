@@ -122,6 +122,7 @@
     return r ? {nome: r['Produto padronizado'] || desc, grupo: r.Categoria && r.Categoria !== 'Outros' ? r.Categoria : grupoItem(desc)} : {nome: desc, grupo: grupoItem(desc)};
   };
   F._aprendido = (d) => aprendido(d);
+  F._cc = (c) => revisarContracheque(c);
   const itensParaCompras = (c) => (c.itens || []).map((i) => { const a = aprendido(i.desc); return {
     Data: F.paraPlanilha(c.data || isoHoje()), Estabelecimento: F.texto(c.loja || ''), 'Produto padronizado': F.texto(i.naoLido ? 'Itens não lidos' : a.nome), 'Descrição no cupom': F.texto(i.desc), Marca: '', Categoria: i.naoLido ? 'Outros' : a.grupo,
     'Quantidade comprada': i.qtd, 'Unidade de medida': i.un, 'Preço total': i.vtotal, 'Preço por kg / L / un': i.qtd > 0 ? Math.round(i.vtotal / i.qtd * 100) / 100 : '',
@@ -142,8 +143,42 @@
       const d = await lerDocumento(bytes);
       if (d.tipo === 'extrato' && d.linhas) { const movs = MF.extratoPDF(d.linhas); if (movs.length) { revisarExtrato(movs, nome || 'extrato.pdf', MF.saldoFinal(MF.textoDeLinhas(d.linhas)), MF.textoDeLinhas(d.linhas)); return; } }
       if (d.tipo === 'nfce') { revisarCupom(MF.lerNFCe(d.linhas, d.linhas ? null : d.texto), d); return; }
+      if (d.tipo === 'contracheque') { const c = MF.lerContracheque(d.texto); if (c.liquido) { revisarContracheque(c); return; } }
       abrirComprovante(MF.lerComprovante(d.texto), d);
     } catch (e) { F.fechar(); F.aviso('Não deu para ler: ' + e.message, true); }
+  }
+
+  // Contracheque: mostra proventos, descontos e líquido; lança o líquido como salário.
+  const MESN = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function revisarContracheque(c) {
+    const C = window.MFC; const bonito = (x) => (C ? C.nomeBonito(x) : x);
+    const ref = c.mes ? MESN[c.mes - 1] + '/' + c.ano : '';
+    const empresa = c.empresa ? bonito(c.empresa) : 'Empresa';
+    const box = mk('div', 'fz-cc');
+    box.append(mk('b', null, empresa + (ref ? ' · ' + ref : '')));
+    const tab = mk('div', 'fz-cc-t');
+    const lin = (a, b, cls) => { const r = mk('div', 'fz-cc-i' + (cls ? ' ' + cls : '')); r.append(mk('span', null, a), mk('span', null, b)); tab.appendChild(r); };
+    c.itens.filter((i) => !i.desconto).forEach((i) => lin(bonito(i.desc), '+ ' + brl(i.valor)));
+    c.itens.filter((i) => i.desconto).forEach((i) => lin(bonito(i.desc), '− ' + brl(i.valor), 'fz-cc-d'));
+    lin('Bruto', brl(c.bruto), 'fz-cc-s'); lin('Descontos', '− ' + brl(c.totDesc != null ? c.totDesc : c.descontos), 'fz-cc-s'); lin('Salário líquido', brl(c.liquido), 'fz-cc-l');
+    box.appendChild(tab);
+    box.appendChild(mk('span', c.confere ? 'fz-f-d' : 'fz-ocr-warn', c.confere ? 'A conta do contracheque bate: bruto − descontos = líquido.' : 'Algum valor não bateu na leitura. Confira o líquido antes de salvar.'));
+    // Dicas sobre o que pesa.
+    const dicas = [];
+    const ad = c.itens.find((i) => i.desconto && /adiantamento/i.test(i.desc));
+    if (ad) dicas.push('O adiantamento de ' + brl(ad.valor) + ' já foi pago antes, no meio do mês. Se ele ainda não está lançado, lance como receita separada.');
+    const emp = c.itens.filter((i) => i.desconto && /consign|cr[eé]dito do trabalhador|empr[eé]stimo/i.test(i.desc));
+    if (emp.length) dicas.push(emp.map((i) => bonito(i.desc) + ' (' + brl(i.valor) + ')').join(', ') + ' é empréstimo descontado no salário. Vale cadastrar em Dívidas para acompanhar quantas parcelas faltam.');
+    const med = c.itens.filter((i) => i.desconto && /m[eé]dic|plano|odonto|copart/i.test(i.desc)).reduce((a, i) => a + i.valor, 0);
+    if (med > 0) dicas.push('Saúde descontada no salário: ' + brl(med) + ' neste mês.');
+    dicas.forEach((t) => box.appendChild(mk('span', 'fz-f-d fz-sug', t)));
+    // Já existe receita parecida (ex.: veio pelo extrato)?
+    const hj = isoHoje();
+    const ja = F.rows('receitas').find((r) => typeof r['Valor líquido recebido'] === 'number' && Math.abs(r['Valor líquido recebido'] - c.liquido) < 0.01 && typeof r['Data do recebimento'] === 'string' && Math.abs(new Date(r['Data do recebimento']) - new Date(hj)) < 20 * 864e5);
+    const obs = ['Contracheque' + (ref ? ' ' + ref : ''), 'bruto ' + brl(c.bruto), 'descontos ' + brl(c.totDesc != null ? c.totDesc : c.descontos) + ' (' + c.itens.filter((i) => i.desconto).map((i) => bonito(i.desc) + ' ' + brl(i.valor)).join('; ') + ')'].join(' · ');
+    F.formulario('receita', {valor: c.liquido.toFixed(2).replace('.', ','), origem: empresa + ' (salário)', tipo: 'Salário', titular: c.nome ? bonito(c.nome) : undefined, obs});
+    const f = document.querySelector('#fz-modal form');
+    if (f) { if (ja) f.prepend(mk('div', 'fz-ocr-av fz-ocr-warn', 'Já existe uma entrada de ' + brl(c.liquido) + ' em ' + dtc(ja['Data do recebimento']) + '. Se é este salário, não precisa salvar de novo.')); f.prepend(box); }
   }
 
   function abrirComprovante(c, d) {

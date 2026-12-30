@@ -87,9 +87,10 @@
       {k: 'conta', rot: 'Caiu em qual conta', tipo: 'sel', ops: opsConta, padrao: contaPadrao, dica: 'O saldo dessa conta aumenta sozinho.'},
     ], salvar: async (v) => {
       const c = v.conta === SEM_CONTA ? '' : v.conta;
-      await G.acrescentar('receitas', {ID: proxId('receitas', 'R'), 'Data do recebimento': paraPlanilha(v.data), Titular: texto(v.titular), Origem: texto(v.origem), Tipo: v.tipo, 'Valor líquido recebido': v.valor, 'Conta de destino': texto(c), 'Situação': 'Recebido'});
+      const obs = FORMS.receita.obs || ''; FORMS.receita.obs = '';
+      await G.acrescentar('receitas', {ID: proxId('receitas', 'R'), 'Data do recebimento': paraPlanilha(v.data), Titular: texto(v.titular), Origem: texto(v.origem), Tipo: v.tipo, 'Valor líquido recebido': v.valor, 'Conta de destino': texto(c), 'Situação': 'Recebido', 'Observação': obs});
       if (c) await ajustarSaldo(c, v.valor, v.data);
-    }},
+    }, depois: (form, ent, pre) => { FORMS.receita.obs = pre.obs || ''; }},
     pagar: {tit: 'Conta a pagar', ico: 'calendario', campos: [
       {k: 'credor', rot: 'Para quem', tipo: 'texto', obrig: true, ph: 'Ex.: energia, aluguel, loja', lista: () => unicos('pagar', 'Credor')},
       {k: 'valor', rot: 'Valor (R$)', tipo: 'valor', obrig: true},

@@ -711,3 +711,11 @@ body, .fz, .fz-modal-c, .fz-toast, .fz-tela, .fz-tour { font-family: "Manrope", 
 .fz-rev-acts { display: flex; gap: 8px; }
 .fz-rev-acts .fz-btn { flex: 1; }
 .fz-rev-rod { font-size: .78rem; opacity: .6; text-align: center; }
+
+/* Contracheque */
+.fz-cc { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(233,185,73,.06); border: 1px solid rgba(233,185,73,.22); }
+.fz-cc-t { display: flex; flex-direction: column; }
+.fz-cc-i { display: flex; justify-content: space-between; gap: 10px; font-size: .86rem; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.fz-cc-d span:last-child { color: #F87171; }
+.fz-cc-s { font-weight: 600; opacity: .85; }
+.fz-cc-l { font-weight: 700; font-size: 1rem; color: var(--ouro, #E9B949); border-bottom: 0; padding-top: 6px; }

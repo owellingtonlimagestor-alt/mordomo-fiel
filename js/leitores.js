@@ -29,10 +29,72 @@
   // ---------- O que é este documento? ----------
   MF.classificar = function (txt) {
     const t = String(txt || '');
+    if (/recibo de pagamento|demonstrativo de (pagamento|vencimentos)|contra-?cheque|holerite|folha de pagamento|recibo de sal[aá]rio/i.test(t) && /l[ií]quido/i.test(t) && /(inss|proventos|vencimentos|descontos)/i.test(t)) return 'contracheque';
     if (/NFC-?e|DANFE|cupom fiscal|documento auxiliar da nota/i.test(t) && /(valor total|total r\$|valor a pagar|qtd\.? total)/i.test(t)) return 'nfce';
     if (/extrato|saldo (inicial|anterior|final)|movimenta[cç][oõ]es|hist[oó]rico/i.test(t) && (t.match(/\d{2}\/\d{2}(\/\d{2,4})?|\d{2} (JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ) \d{4}/gi) || []).length >= 4) return 'extrato';
     if (/comprovante|pix|transfer[eê]ncia|pagamento|valor pago|autentica[cç][aã]o|recebedor|favorecido/i.test(t)) return 'comprovante';
     return 'outro';
+  };
+
+  // ---------- Contracheque (holerite) ----------
+  // Lê empresa, mês, cada provento e desconto, totais e salário líquido. Funciona com texto de PDF ou de foto.
+  const MESES_CC = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const DESC_RE = /inss|irrf|imposto|adiantamento|vale|desconto|despesas? m[eé]dic|plano|odonto|unimed|hapvida|consign|cr[eé]dito do trabalhador|empr[eé]stimo|pens[aã]o|falta|atraso|contribui|sindic|copartic|seguro|farm[aá]cia|mensalidade|refei|aliment|transporte|dsr s\/ falta|faltas/i;
+  const din = /\d{1,3}(?:\.\d{3})*,\d{2}/;
+  MF.lerContracheque = function (txt) {
+    const sem = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Foto: o leitor coloca | ] ) [ nas linhas da tabela; tira antes de ler.
+    let linhas = String(txt || '').split(/\n/).map((l) => l.replace(/[|\[\]{}()]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    // Muitos holerites vêm em 2 vias: lê só até o primeiro "líquido".
+    const iLiq = linhas.findIndex((l) => /l[ií]quido/i.test(l) && din.test(l));
+    const out = {itens: [], proventos: 0, descontos: 0};
+    if (iLiq >= 0) { const m = linhas[iLiq].match(/l[ií]quido[^\d]*([\d.]+,\d{2})/i) || linhas[iLiq].match(/([\d.]+,\d{2})\s*$/); if (m) out.liquido = numBR(m[1]); }
+    if (out.liquido == null) { const k = linhas.findIndex((l) => /l[ií]quido/i.test(l)); for (let j = k + 1; k >= 0 && j < Math.min(linhas.length, k + 3); j++) { const m = linhas[j].match(din); if (m) { out.liquido = numBR(m[0]); break; } } }
+    const corpo = iLiq >= 0 ? linhas.slice(0, iLiq + 1) : linhas;
+    const tudo = sem(corpo.join('\n'));
+    const mm = tudo.match(new RegExp('(' + MESES_CC.join('|') + ')\\s*(?:\\/|de)?\\s*(\\d{4})', 'i')) ;
+    if (mm) { out.mes = MESES_CC.indexOf(mm[1].toLowerCase()) + 1; out.ano = Number(mm[2]); }
+    else { const m2 = tudo.match(/(?:refer[eê]ncia|referente|compet[eê]ncia|m[eê]s)[^\d]{0,20}(\d{2})\/(\d{4})/i); if (m2) { out.mes = Number(m2[1]); out.ano = Number(m2[2]); } }
+    const emp = corpo.find((l) => /\b(ltda|s\/?a|eireli|me|epp|associa[cç][aã]o|prefeitura|instituto|igreja)\b/i.test(l) && !/contabil/i.test(l));
+    if (emp) out.empresa = emp.replace(/^\d+\s+/, '').replace(/\s*(recibo|demonstrativo).*$/i, '').trim();
+    const iNome = corpo.findIndex((l) => /nome do (colaborador|funcion[aá]rio|empregado)|^nome\b/i.test(l));
+    if (iNome >= 0 && corpo[iNome + 1]) { const n = corpo[iNome + 1].replace(/^\d+\s+/, '').replace(/\s+(admiss|cbo|cpf|cargo).*$/i, '').trim(); if (/^[A-Za-zÀ-ú ]{5,}$/.test(n)) out.nome = n; }
+    const tot = corpo.find((l) => /^totais?\b|total (de )?(vencimentos|proventos)/i.test(l) && (l.match(new RegExp(din.source, 'g')) || []).length >= 2);
+    if (tot) { const v = tot.match(new RegExp(din.source, 'g')); out.totProv = numBR(v[v.length - 2]); out.totDesc = numBR(v[v.length - 1]); }
+    // Itens: código + descrição + (referência) + valor. Uma linha sem código só com valor completa o item anterior.
+    let ult = null;
+    for (const l of corpo) {
+      if (/^totais?\b|l[ií]quido|^sal[aá]rio base|^base |^c[oó]digos?\b|refer[eê]ncias|proventos|^declaro/i.test(l)) { if (/^totais?|l[ií]quido/i.test(l)) ult = null; continue; }
+      const m = l.match(/^(\d{1,6})\s+([A-Za-zÀ-ú][^|]*?)(?:\s+(\d+(?:[.,]\d+)?%?))?(?:\s+(\d{1,3}(?:\.\d{3})*,\d{2}))?\s*$/);
+      if (m && !/^\d{2}\/\d{2}/.test(l)) {
+        const vals = (m[2] + ' ' + (m[3] || '') + ' ' + (m[4] || '')).match(new RegExp(din.source, 'g')) || [];
+        const desc = m[2].replace(new RegExp('\\s+' + din.source + '.*$'), '').replace(/\s+\d+(?:[.,]\d+)?%?$/, '').trim();
+        if (desc.length < 3 || /cnpj|cpf|cep|ctps|pis|cbo|rua|av\b|admiss/i.test(desc)) continue;
+        const valor = m[4] ? numBR(m[4]) : vals.length ? numBR(vals[vals.length - 1]) : null;
+        const it = {codigo: m[1], desc, ref: m[4] ? (m[3] || '') : '', valor};
+        it.desconto = DESC_RE.test(sem(desc));
+        out.itens.push(it); ult = valor == null ? it : null; continue;
+      }
+      if (ult) { const v = l.match(new RegExp('(' + din.source + ')\\s*$')); if (v) { ult.valor = numBR(v[1]); ult.extra = l.replace(v[1], '').trim(); ult = null; } }
+    }
+    out.itens = out.itens.filter((i) => typeof i.valor === 'number' && i.valor > 0);
+    // Confere com os totais; se a separação por palavras não bater, procura a combinação de descontos que dá o total.
+    const somar = () => { out.proventos = out.itens.filter((i) => !i.desconto).reduce((a, i) => a + i.valor, 0); out.descontos = out.itens.filter((i) => i.desconto).reduce((a, i) => a + i.valor, 0); };
+    somar();
+    const perto = (a, b) => Math.abs(a - b) < 0.02;
+    if (out.totDesc != null && !perto(out.descontos, out.totDesc) && out.itens.length <= 18) {
+      const n = out.itens.length; let melhor = null;
+      for (let mask = 0; mask < (1 << n); mask++) {
+        let sd = 0; let acerto = 0;
+        for (let k = 0; k < n; k++) if (mask & (1 << k)) { sd += out.itens[k].valor; if (out.itens[k].desconto) acerto++; } else if (!out.itens[k].desconto) acerto++;
+        if (perto(sd, out.totDesc) && (!melhor || acerto > melhor.acerto)) melhor = {mask, acerto};
+      }
+      if (melhor) { out.itens.forEach((it, k) => { it.desconto = !!(melhor.mask & (1 << k)); }); somar(); }
+    }
+    out.bruto = out.totProv != null ? out.totProv : Math.round(out.proventos * 100) / 100;
+    const descT = out.totDesc != null ? out.totDesc : out.descontos;
+    out.confere = out.liquido != null && perto(out.bruto - descT, out.liquido) && perto(out.proventos, out.bruto) && perto(out.descontos, descT);
+    return out;
   };
 
   // ---------- Comprovante ----------
