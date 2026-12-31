@@ -181,6 +181,21 @@
       if (ex) delete obj['Meta'];
       return ex ? G.alterar('metas', ex._linha, obj) : G.acrescentar('metas', obj);
     }},
+    // Caixinha: guardar mais ou tirar, sem precisar fazer a conta do total.
+    guardar: {tit: 'Caixinha', ico: 'alvo', campos: [
+      {k: 'modo', rot: 'O que vai fazer', tipo: 'sel', ops: () => ['Guardar mais', 'Tirar da caixinha']},
+      {k: 'valor', rot: 'Quanto (R$)', tipo: 'valor', obrig: true},
+      {k: 'data', rot: 'Data', tipo: 'data', padrao: hoje},
+      {k: 'conta', rot: 'De qual conta saiu (ou para qual voltou)', tipo: 'sel', ops: opsConta, padrao: () => { const r = FORMS.guardar.alvo || {}; const o = String(r['Onde está guardado'] || '').toLowerCase(); const c = contasBanco().find((x) => o && (o.includes(x.toLowerCase()) || x.toLowerCase().includes(o.split(' ')[0]))); return c || SEM_CONTA; }, dica: 'Se o dinheiro saiu da conta do banco para a caixinha, o saldo dessa conta diminui. Se a caixinha já está fora das suas contas, escolha "Não mexer no saldo".'},
+    ], salvar: async (v) => {
+      const r = FORMS.guardar.alvo; if (!r) return;
+      const sinal = v.modo === 'Tirar da caixinha' ? -1 : 1;
+      const novo = Math.max(0, Math.round(((typeof r['Valor acumulado'] === 'number' ? r['Valor acumulado'] : 0) + sinal * v.valor) * 100) / 100);
+      await G.alterar('metas', r._linha, {'Valor acumulado': novo});
+      if (v.conta && v.conta !== SEM_CONTA) await ajustarSaldo(v.conta, -sinal * v.valor, v.data);
+      FORMS.guardar.alvo = null;
+      aviso((sinal > 0 ? 'Guardado. ' : 'Retirado. ') + r.Meta + ' agora tem ' + fmtV(novo).replace(/^/, 'R$ '));
+    }},
     divida: {tit: 'Dívida ou parcelamento', ico: 'divida', campos: [
       {k: 'credor', rot: 'Credor', tipo: 'texto', obrig: true, lista: () => unicos('dividas', 'Credor')},
       {k: 'saldo', rot: 'Quanto falta pagar (R$)', tipo: 'valor'},
@@ -684,5 +699,6 @@
   window.addEventListener('load', iniciar);
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-form]'); if (b) formulario(b.getAttribute('data-form')); });
   const pagarConta = (r) => { FORMS.paguei.alvo = r; formulario('paguei', {valor: fmtV(r.Valor)}); };
-  window.FZ = Object.assign(window.FZ || {}, {pagarConta, SUBS, ajustarSaldo, editar, cats, telaLogin, iniciar, formulario, menu, recarregar, abrirModal, fechar, aviso, rows, proxId, paraPlanilha, texto, valor, CATS, TIPO, FORMAS});
+  const guardarMeta = (r, modo) => { FORMS.guardar.alvo = r; formulario('guardar', {modo}); const h = document.querySelector('#fz-modal h2'); if (h) h.textContent = r.Meta; };
+  window.FZ = Object.assign(window.FZ || {}, {guardarMeta, pagarConta, SUBS, ajustarSaldo, editar, cats, telaLogin, iniciar, formulario, menu, recarregar, abrirModal, fechar, aviso, rows, proxId, paraPlanilha, texto, valor, CATS, TIPO, FORMAS});
 })();

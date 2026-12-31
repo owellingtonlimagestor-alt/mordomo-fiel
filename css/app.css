@@ -719,3 +719,7 @@ body, .fz, .fz-modal-c, .fz-toast, .fz-tela, .fz-tour { font-family: "Manrope", 
 .fz-cc-d span:last-child { color: #F87171; }
 .fz-cc-s { font-weight: 600; opacity: .85; }
 .fz-cc-l { font-weight: 700; font-size: 1rem; color: var(--ouro, #E9B949); border-bottom: 0; padding-top: 6px; }
+
+/* Caixinha: guardar / tirar */
+.fz-meta-bts { display: flex; gap: 8px; margin-top: 8px; }
+.fz-meta-bts .fz-chip { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(233,185,73,.35); background: rgba(233,185,73,.08); color: var(--ouro, #E9B949); font: inherit; font-size: .85rem; cursor: pointer; }

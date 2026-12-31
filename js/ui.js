@@ -698,7 +698,9 @@
       const tr = mk('div', 'fz-uso'); const f = mk('div', 'fz-uso-f'); f.style.background = COR[(i + 1) % COR.length];
       f.style.width = (typeof r['% concluído'] === 'number' ? Math.min(100, r['% concluído'] * 100) : 0) + '%';
       tr.appendChild(f);
-      c.append(top, tr); editavel(c, 'metas', r); return c;
+      const bts = mk('div', 'fz-meta-bts');
+      [['+ Guardar', 'Guardar mais'], ['− Tirar', 'Tirar da caixinha']].forEach(([t, m]) => { const b = mk('button', 'fz-chip', t); b.type = 'button'; b.onclick = (e) => { e.stopPropagation(); window.FZ.guardarMeta(r, m); }; bts.appendChild(b); });
+      c.append(top, tr, bts); editavel(c, 'metas', r); return c;
     }));
   });
 
